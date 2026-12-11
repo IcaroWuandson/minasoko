@@ -8,7 +8,19 @@ import { addCollision, bounds, collisionSolids, fixturePath, glbExists, modelPat
 import { PlayerSim } from './support/player-sim';
 
 /** Limite de triângulos por peça (docs/design/art-direction.md). */
-const BUDGET: Record<string, number> = { 'shrine-hall': 2000, pagoda: 2000 };
+const BUDGET: Record<string, number> = {
+  'shrine-hall': 2000,
+  pagoda: 2000,
+  inn: 2000,
+  dojo: 2000,
+  'temple-gate': 2000,
+  'castle-turret': 2000,
+  'castle-wall': 2000,
+  'castle-keep': 2500,
+  'merchant-house': 2000,
+};
+/** Peças que descem abaixo do chão de propósito (m): estacas dentro d'água, roda no canal. */
+const SUNK: Record<string, number> = { pier: 3.2, watermill: 1.2, 'bridge-arched': 2.5, 'bridge-flat': 2.5 };
 const KEN = 1.82;
 
 /** Altura da primeira coisa sólida abaixo de (x, 30, z). */
@@ -50,7 +62,7 @@ describe('arquivos das construções (gerados por tools/blender/build-*.py)', ()
       expect(solids.hulls, `${piece}_col`).toBeGreaterThan(0);
       expect(solids.looseTriangles, `${piece}_col`).toBe(0);
       const box = bounds(glb, piece);
-      expect(box.min[1], `${piece}: base no chão`).toBeGreaterThan(-0.02);
+      expect(box.min[1], `${piece}: base no chão`).toBeGreaterThan(-(SUNK[piece] ?? 0.02));
       expect(box.min[1], `${piece}: base no chão`).toBeLessThan(0.05);
       // A origem fica dentro da planta da peça
       expect(box.min[0]).toBeLessThan(0);
@@ -79,6 +91,7 @@ describe('terrenos da vila (world/village-layout.ts)', () => {
         if (!glbExists(modelPath(p.model))) continue; // construção ainda não gerada
         const glb = readGlb(modelPath(p.model));
         expect(nodeNames(glb), `${site.name}: ${p.model} tem a peça ${p.piece}`).toContain(p.piece);
+        if (p.ground) continue; // fica fora do chão nivelado de propósito (barco na areia, píer)
         // Mede a colisão inteira (beiral incluído); 0,9 m de folga porque o beiral pode passar do chão nivelado
         const box = bounds(glb, `${p.piece}_col`);
         const c = Math.abs(Math.cos(p.dyaw ?? 0));

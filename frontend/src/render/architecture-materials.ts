@@ -18,6 +18,8 @@ export const ARCHITECTURE_MATERIALS = [
   'arch-bronze',
   'arch-bamboo',
   'arch-granite',
+  'arch-cloth',
+  'arch-shingle',
   'arch-panels',
 ] as const;
 

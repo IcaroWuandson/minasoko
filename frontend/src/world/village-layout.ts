@@ -16,6 +16,11 @@ export interface SitePiece {
   dx?: number;
   dz?: number;
   dyaw?: number;
+  /**
+   * Peça fora do chão nivelado (barco na areia, píer sobre o mar): em vez da altura do terreno, a
+   * base assenta no relevo natural, medido neste ponto da peça (x, z no espaço dela).
+   */
+  ground?: [number, number];
 }
 
 export interface Site {
@@ -146,6 +151,55 @@ export const SITES: Site[] = [
     pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.6, 2.6)],
   },
   { name: 'pagode', x: 46, z: -32, yaw: -1.05, halfX: 7.5, halfZ: 7.5, blend: 10, pieces: [{ model: 'pagoda', piece: 'pagoda' }] },
+
+  // Terceiro lote
+  // Praia da vila: o canto dos pescadores. O barco fica na areia e o píer avança sobre o mar
+  {
+    name: 'pescadores',
+    x: -49,
+    z: 39.5,
+    yaw: 0,
+    halfX: 5.5,
+    halfZ: 3.5,
+    blend: 4,
+    pieces: [
+      { model: 'fishing-hut', piece: 'fishing-hut', dx: -1.5 },
+      { model: 'fishing-hut', piece: 'net-rack', dx: 3.8, dz: 1, dyaw: 0.3 },
+      { model: 'fishing-hut', piece: 'boat', dx: 6.5, dz: 7, dyaw: 0.5, ground: [0, 0] },
+      // a ponta de terra do píer encosta na beira do chão nivelado
+      { model: 'fishing-hut', piece: 'pier', dx: -2, dz: 8.2, ground: [0, -5] },
+    ],
+  },
+  // Ponta oeste, atrás da casa do chefe: o celeiro de arroz
+  { name: 'celeiro', x: -81, z: 31, yaw: 0.3, halfX: 4, halfZ: 4, blend: 6, pieces: [{ model: 'granary', piece: 'granary' }] },
+  // Na estrada da vila para o norte, à beira do lago: a casa de chá
+  { name: 'casa de chá', x: 13, z: -34, yaw: -0.4, halfX: 5.5, halfZ: 5.5, blend: 7, pieces: [{ model: 'teahouse', piece: 'teahouse' }] },
+  // Ponta nordeste do lago: o moinho, com a roda virada para a água
+  { name: 'moinho', x: -7, z: -43.5, yaw: Math.PI + 0.5, halfX: 5.5, halfZ: 5, blend: 6, pieces: [{ model: 'watermill', piece: 'watermill' }] },
+  // Pouso do norte: a rua corre leste–oeste em z = -63, em cima da trilha. Lado norte (fachadas
+  // para o sul): salão de treino no cruzamento e hospedaria; lado sul: estábulo e casa de banho
+  {
+    name: 'salão de treino',
+    x: -10,
+    z: -77.5,
+    yaw: 0,
+    halfX: 9.5,
+    halfZ: 9,
+    blend: 9,
+    pieces: [
+      { model: 'dojo', piece: 'dojo', dz: -3 },
+      ...[-6, -4.4, -2.8].map((dx): SitePiece => ({ model: 'dojo', piece: 'training-post', dx, dz: 6 })),
+      { model: 'dojo', piece: 'weapon-rack', dx: 5.5, dz: 5.5, dyaw: 0.3 },
+    ],
+  },
+  { name: 'hospedaria', x: 24, z: -74.5, yaw: 0, halfX: 7.5, halfZ: 6, blend: 8, pieces: [{ model: 'inn', piece: 'inn' }] },
+  { name: 'estábulo', x: 9, z: -53, yaw: Math.PI, halfX: 6.5, halfZ: 6, blend: 8, pieces: [{ model: 'stable', piece: 'stable' }] },
+  { name: 'casa de banho', x: 25, z: -52, yaw: Math.PI, halfX: 6.5, halfZ: 6.5, blend: 8, pieces: [{ model: 'bathhouse', piece: 'bathhouse' }] },
+  // Na subida do lago para o pagode: o portão do templo, no eixo do pagode
+  { name: 'portão do templo', x: 34, z: -21, yaw: -1.05, halfX: 5, halfZ: 4, blend: 7, pieces: [{ model: 'temple-gate', piece: 'temple-gate' }] },
+  // Ponta leste da rua: a loja do comerciante no lado norte e, em frente, a casa geminada
+  { name: 'loja do comerciante', x: 38.5, z: -74, yaw: 0, halfX: 5.5, halfZ: 6, blend: 7, pieces: [{ model: 'merchant-house', piece: 'merchant-house' }] },
+  { name: 'casa geminada', x: 42, z: -56, yaw: Math.PI, halfX: 8.5, halfZ: 4.5, blend: 7, pieces: [{ model: 'row-house', piece: 'row-house' }] },
 ];
 
 /** Ponto do mundo (x, z) no espaço do terreno: x para a direita de quem olha a fachada, z para a frente. */

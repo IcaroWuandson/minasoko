@@ -25,6 +25,26 @@ export const BUILDINGS = [
   'stone-lantern',
   'fence',
   'well',
+  // terceiro lote
+  'teahouse',
+  'inn',
+  'dojo',
+  'granary',
+  'bathhouse',
+  'stable',
+  'watermill',
+  'fishing-hut',
+  'temple-gate',
+  'roadside-shrine',
+  'pavilion',
+  'bridge',
+  'castle-turret',
+  'castle-wall',
+  'castle-keep',
+  'row-house',
+  'merchant-house',
+  'village-props',
+  'kiln',
 ] as const;
 export type BuildingName = (typeof BUILDINGS)[number];
 
