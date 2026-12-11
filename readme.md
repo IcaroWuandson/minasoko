@@ -1,9 +1,8 @@
-# GameIA
+# Minasoko
 
 Jogo de ação e aventura 3D em terceira pessoa para navegador, com ninjas num Japão feudal
 fictício: uma província de montanhas, florestas, lagos e litoral, com as terras baixas afundadas
-por uma enchente (título provisório: *Minasoko*). Visual retrô realista, como num jogo de ninja da
-era PS2.
+por uma enchente. Visual retrô realista, como num jogo de ninja da era PS2.
 
 Design: [mundo](docs/design/world-setting.md) · [personagens](docs/design/characters.md) · [direção de arte](docs/design/art-direction.md) · [mecânicas](docs/design/mechanics.md)
 
@@ -11,7 +10,7 @@ Design: [mundo](docs/design/world-setting.md) · [personagens](docs/design/chara
 conteúdo (comentários, docs, textos do jogo) em pt-BR. Classes e identificadores continuam em inglês.
 
 ```
-GameIA/
+minasoko/
   docs/       documentos de design (mundo, personagens, arte, mecânicas) e prévias dos modelos
   tools/      scripts do Blender que geram os modelos
   assets-src/ arquivos .blend e texturas gerados (para abrir e conferir no Blender)
