@@ -40,6 +40,7 @@ export const BUILDINGS = [
   'bridge',
   'castle-turret',
   'castle-wall',
+  'castle-keep',
   'row-house',
   'merchant-house',
   'village-props',

@@ -195,6 +195,9 @@ export const SITES: Site[] = [
   { name: 'hospedaria', x: 16, z: -73.5, yaw: 0, halfX: 7.5, halfZ: 6, blend: 8, pieces: [{ model: 'inn', piece: 'inn' }] },
   { name: 'estábulo', x: 9, z: -53, yaw: Math.PI, halfX: 6.5, halfZ: 6, blend: 8, pieces: [{ model: 'stable', piece: 'stable' }] },
   { name: 'casa de banho', x: 25, z: -52, yaw: Math.PI, halfX: 6.5, halfZ: 6.5, blend: 8, pieces: [{ model: 'bathhouse', piece: 'bathhouse' }] },
+  // Ponta leste da rua: a loja do comerciante no lado norte e, em frente, a casa geminada
+  { name: 'loja do comerciante', x: 32, z: -74, yaw: 0, halfX: 5.5, halfZ: 6, blend: 7, pieces: [{ model: 'merchant-house', piece: 'merchant-house' }] },
+  { name: 'casa geminada', x: 42, z: -56, yaw: Math.PI, halfX: 8.5, halfZ: 4.5, blend: 7, pieces: [{ model: 'row-house', piece: 'row-house' }] },
 ];
 
 /** Ponto do mundo (x, z) no espaço do terreno: x para a direita de quem olha a fachada, z para a frente. */

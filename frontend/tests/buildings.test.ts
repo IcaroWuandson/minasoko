@@ -16,6 +16,7 @@ const BUDGET: Record<string, number> = {
   'temple-gate': 2000,
   'castle-turret': 2000,
   'castle-wall': 2000,
+  'castle-keep': 2500,
   'merchant-house': 2000,
 };
 /** Peças que descem abaixo do chão de propósito (m): estacas dentro d'água, roda no canal. */
