@@ -19,7 +19,8 @@ polígonos, texturas pequenas com detalhe pintado, luz simples e névoa.
 4. **Luz simples.** Uma luz principal (sol ou lua), luz ambiente e lanternas pontuais. Sem
    contorno e sem faixas de cor.
 5. **Névoa.** Esconde o limite do mapa e dá profundidade, como na época.
-6. **Imagem levemente retrô.** Resolução interna reduzida, ajustável; sem exagero.
+6. **Imagem levemente retrô.** Resolução interna reduzida, ajustável; sem exagero. Na qualidade
+   automática ela baixa sozinha quando o aparelho não dá conta, antes de qualquer outro corte.
 
 ## Orçamentos
 

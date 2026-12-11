@@ -49,7 +49,26 @@ Cenas (também no seletor "Cena" do painel de debug, tecla `` ` ``):
 | http://localhost:5173/?scene=viewer&model=nagi | visualizador de modelos: o modelo gira num pedestal, com a luz do jogo (`model=tree-pine`, `tree-cedar`, `tree-maple` e `tree-bamboo` mostram as árvores; `rock-boulder`, `rock-field`, `rock-shore`, `rock-pebbles` e `grass`, as pedras e a grama; `bird-crow`, `bird-heron`, `bird-sparrow` e `bird-kite`, os pássaros, de asas abertas; `animal-deer`, `animal-fox`, `animal-tanuki` e `animal-boar`, os animais; `mogu`, o Mogu; `kawauso`, `kurozumi-soldier`, `funayurei` e `nure-onna`, os inimigos). Construções (`model=house-minka`, `storehouse-kura`, `watchtower`, `gate-wall`, `shrine-hall`, `pagoda`) ficam paradas, com a colisão ligada: dá para subir nelas |
 | http://localhost:5173/?scene=art | cena da direção de arte antiga (toon); sai quando os modelos novos forem aprovados |
 
-O painel de debug também tem "Resolução interna": abaixo de 1 a imagem fica com cara de console antigo.
+### Qualidade gráfica
+
+Em **Configurações → Gráficos**, a opção **Qualidade** abre em **Automática**: o jogo parte de um
+palpite pelo aparelho e depois mede o tempo de cada quadro. Se o quadro fica lento, baixa primeiro a
+resolução interna e, se não bastar, desce um nível; com folga, sobe de volta aos poucos. O nível em
+que assentou fica salvo para a próxima visita.
+
+| | Baixa | Média | Alta |
+|---|---|---|---|
+| Resolução interna (× a do aparelho) | 0,5 | 0,75 | 1 |
+| Sombras | desligadas | baixas | altas |
+| Sombra das árvores | não | não | sim |
+| Grama | rala | rala | cheia |
+| Distância de visão | 70% | 85% | 100% |
+| Alcance de animais e aves | 60% | 80% | 100% |
+
+Também dá para fixar um nível ou mexer em cada opção (vira **Personalizada**). **Mostrar FPS** põe
+um contador no canto da tela. A tabela dos níveis e o ajuste automático estão em
+`frontend/src/core/quality.ts`. No painel de debug, "Carga artificial (ms)" simula um aparelho
+fraco, para ver o ajuste descer e voltar a subir.
 
 ## Stack
 
