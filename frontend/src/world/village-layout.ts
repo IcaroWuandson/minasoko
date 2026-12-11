@@ -32,7 +32,7 @@ export interface Site {
 }
 
 const KEN = 1.82;
-const minka = (name: string, x: number, z: number, yaw: number): Site => ({
+const minka = (name: string, x: number, z: number, yaw: number, extras: SitePiece[] = []): Site => ({
   name,
   x,
   z,
@@ -40,34 +40,86 @@ const minka = (name: string, x: number, z: number, yaw: number): Site => ({
   halfX: 8,
   halfZ: 7,
   blend: 11,
-  pieces: [{ model: 'house-minka', piece: 'house-minka' }],
+  pieces: [{ model: 'house-minka', piece: 'house-minka' }, ...extras],
 });
 
-/** Muro da entrada: portão no meio, um módulo de muro de cada lado e um pilar em cada ponta. */
-const gateLine: SitePiece[] = [
-  { model: 'gate-wall', piece: 'gate' },
+/** Linha de muro: portão no meio, `walls` módulos de muro de cada lado e um pilar em cada ponta. */
+const wallLine = (walls: number, dz = 0): SitePiece[] => [
+  { model: 'gate-wall', piece: 'gate', dz },
   ...[-1, 1].flatMap((side): SitePiece[] => [
-    { model: 'gate-wall', piece: 'wall', dx: side * (1.5 * KEN + KEN) },
+    ...Array.from({ length: walls }, (_, i): SitePiece => ({ model: 'gate-wall', piece: 'wall', dx: side * (2.5 + 2 * i) * KEN, dz })),
     // o pilar de canto engole 0,4 m da ponta do muro (meio pilar = 0,43 m)
-    { model: 'gate-wall', piece: 'wall-corner', dx: side * (1.5 * KEN + 2 * KEN + 0.03) },
+    { model: 'gate-wall', piece: 'wall-corner', dx: side * ((1.5 + 2 * walls) * KEN + 0.03), dz },
   ]),
 ];
+
+/** Cerca de bambu na frente de uma casa: módulos de 2 vãos, com a porteira na posição `gate`. */
+const fenceLine = (modules: number, gate: number, dz: number): SitePiece[] => {
+  const x0 = -(modules - 1) * KEN; // centro do primeiro módulo
+  return [
+    ...Array.from({ length: modules }, (_, i): SitePiece => ({ model: 'fence', piece: i === gate ? 'fence-gate' : 'fence', dx: x0 + i * 2 * KEN, dz })),
+    { model: 'fence', piece: 'fence-post', dx: -modules * KEN, dz },
+    { model: 'fence', piece: 'fence-post', dx: modules * KEN, dz },
+  ];
+};
+
+/** Um par de lanternas de pedra, uma de cada lado do caminho. */
+const lanternPair = (dx: number, dz: number): SitePiece[] => [-1, 1].map((side) => ({ model: 'stone-lantern', piece: 'stone-lantern', dx: side * dx, dz }));
 
 /** Onde a Nagi nasce: no meio da vila. */
 export const VILLAGE_CENTER = { x: -1, z: 20 };
 
 export const SITES: Site[] = [
   // Vila: entre o lago e a praia
-  minka('casa do oeste', -38, 27, 0.6),
-  minka('casa do meio', -14, 29, -0.12),
+  minka('casa do oeste', -38, 27, 0.6, fenceLine(3, 1, 6.2)),
+  minka('casa do meio', -14, 29, -0.12, fenceLine(3, 2, 6.2)),
   minka('casa do leste', 10, 31, -0.5),
-  minka('casa da estrada', 27, -6, 0.9),
+  minka('casa da estrada', 27, -6, 0.9, fenceLine(3, 0, 6.2)),
   { name: 'armazém', x: 17.5, z: 12, yaw: 0.1, halfX: 6.5, halfZ: 6, blend: 10, pieces: [{ model: 'storehouse-kura', piece: 'storehouse-kura' }] },
+  { name: 'poço', x: -2, z: 26, yaw: 0, halfX: 2.5, halfZ: 2.5, blend: 4, pieces: [{ model: 'well', piece: 'well' }] },
   { name: 'torre de vigia', x: 37, z: 40, yaw: 0, halfX: 4.5, halfZ: 4.5, blend: 8, pieces: [{ model: 'watchtower', piece: 'watchtower' }] },
+  // Ponta oeste da vila: a casa do chefe, com muro e portão próprios
+  {
+    name: 'casa do chefe',
+    x: -64,
+    z: 24,
+    yaw: 0.3,
+    halfX: 11,
+    halfZ: 11.5,
+    blend: 11,
+    pieces: [{ model: 'house-chief', piece: 'house-chief', dz: -3.5 }, ...wallLine(2, 8.5)],
+  },
   // Entrada da vila, na estrada que sobe para o santuário: a passagem do portão corre leste–oeste
-  { name: 'portão', x: 30, z: 22, yaw: Math.PI / 2, halfX: 8.5, halfZ: 3.5, blend: 10, pieces: gateLine },
+  { name: 'portão', x: 30, z: 22, yaw: Math.PI / 2, halfX: 8.5, halfZ: 3.5, blend: 10, pieces: wallLine(1) },
+  // Fora do portão, ao pé do morro: a oficina
+  { name: 'oficina', x: 58, z: 21, yaw: -0.5, halfX: 6.5, halfZ: 5.5, blend: 9, pieces: [{ model: 'workshop', piece: 'workshop' }] },
+  // Caminho do santuário: um torii a meia subida, com lanternas
+  {
+    name: 'torii do caminho',
+    x: 46,
+    z: 0,
+    yaw: -0.69,
+    halfX: 4.5,
+    halfZ: 2.5,
+    blend: 7,
+    pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.5, 0.6)],
+  },
   // Morro do santuário, a leste
-  { name: 'santuário', x: 58, z: -12, yaw: -1.05, halfX: 11, halfZ: 11, blend: 12, pieces: [{ model: 'shrine-hall', piece: 'shrine-hall' }] },
+  {
+    name: 'santuário',
+    x: 58,
+    z: -12,
+    yaw: -1.05,
+    halfX: 11,
+    halfZ: 11,
+    blend: 12,
+    pieces: [
+      { model: 'shrine-hall', piece: 'shrine-hall' },
+      { model: 'torii', piece: 'torii', dz: 9.7 },
+      ...lanternPair(2.7, 7.3),
+    ],
+  },
+  { name: 'torre do sino', x: 69, z: -29, yaw: -1.05, halfX: 4.5, halfZ: 4.5, blend: 8, pieces: [{ model: 'bell-tower', piece: 'bell-tower' }] },
   { name: 'pagode', x: 46, z: -32, yaw: -1.05, halfX: 7.5, halfZ: 7.5, blend: 10, pieces: [{ model: 'pagoda', piece: 'pagoda' }] },
 ];
 
