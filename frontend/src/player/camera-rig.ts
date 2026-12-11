@@ -9,6 +9,8 @@ import { cameraConfig as cfg } from '../data/config';
 export class CameraRig {
   yaw = 0;
   pitch = 0.35;
+  /** Eixo vertical invertido (configuração do jogador). */
+  invertY = false;
   private currentDistance = cfg.distance;
   private readonly target = new THREE.Vector3();
   private readonly smoothTarget = new THREE.Vector3();
@@ -26,7 +28,7 @@ export class CameraRig {
 
   addLook(dx: number, dy: number): void {
     this.yaw -= dx * cfg.sensitivity;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + dy * cfg.sensitivity, cfg.minPitch, cfg.maxPitch);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + (this.invertY ? -dy : dy) * cfg.sensitivity, cfg.minPitch, cfg.maxPitch);
   }
 
   /** `heightOffset` abaixa o ponto de mira (ex.: ao agachar). */

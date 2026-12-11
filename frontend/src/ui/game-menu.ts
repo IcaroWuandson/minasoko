@@ -1,0 +1,203 @@
+import './game-menu.css';
+import type { SettingsStore } from '../core/settings';
+import { keyCommand, PadNavigator, ScreenStack, type NavCommand } from './menu-nav';
+import { HelpScreen } from './screens/help-screen';
+import { ListScreen } from './screens/list-screen';
+import { MapScreen, type MapProvider } from './screens/map-screen';
+import { el, type MenuScreen } from './screens/screen';
+import { SettingsScreen } from './screens/settings-screen';
+import { text } from './strings';
+
+export type MenuMode = 'title' | 'paused';
+
+/** O que o menu pede ao jogo. */
+export interface MenuHost {
+  /** Sair do título e começar a jogar. */
+  play(): void;
+  /** Sair da pausa. */
+  resume(): void;
+  /** Da pausa de volta ao título. */
+  toTitle(): void;
+}
+
+/**
+ * O menu do jogo: um rolo de pergaminho (emakimono) que se desenrola sobre a cena.
+ * Serve de tela de título e de menu de pausa; as telas de dentro (mapa, configurações,
+ * ajuda) são empilhadas e o "voltar" desempilha.
+ */
+export class GameMenu {
+  private readonly root = el('div', 'menu');
+  private readonly heading = el('h2', 'menu-title');
+  private readonly backButton = el('button', 'menu-back', '‹ Voltar');
+  private readonly body = el('div', 'menu-body');
+  private readonly hint = el('footer', 'menu-hint');
+  private readonly sideKanji = el('div', 'side-kanji');
+
+  private readonly titleRoot: ListScreen;
+  private readonly pauseRoot: ListScreen;
+  private readonly stack: ScreenStack<MenuScreen>;
+  private readonly pad = new PadNavigator();
+  private mode: MenuMode = 'title';
+  private open = false;
+  private shownAt = 0;
+
+  constructor(
+    parent: HTMLElement,
+    private readonly host: MenuHost,
+    private readonly settings: SettingsStore,
+    map: MapProvider,
+  ) {
+    const settingsScreen = new SettingsScreen(settings);
+    const helpScreen = new HelpScreen(settings);
+    const mapScreen = new MapScreen(map);
+    const c = text.confirmTitle;
+    const confirm = new ListScreen(
+      c.title,
+      c.kanji,
+      [
+        { ...c.no, run: () => this.back() },
+        { ...c.yes, run: () => this.host.toTitle() },
+      ],
+      c.message,
+    );
+
+    this.titleRoot = new ListScreen(text.gameTitle, text.gameKanji, [
+      { ...text.title.play, run: () => this.host.play() },
+      { ...text.title.settings, run: () => this.push(settingsScreen) },
+      { ...text.title.help, run: () => this.push(helpScreen) },
+    ], '', text.hints.root);
+    this.pauseRoot = new ListScreen(text.pause.title, text.pause.kanji, [
+      { ...text.pause.resume, run: () => this.host.resume() },
+      { ...text.pause.map, run: () => this.push(mapScreen) },
+      { ...text.pause.settings, run: () => this.push(settingsScreen) },
+      { ...text.pause.help, run: () => this.push(helpScreen) },
+      {
+        ...text.pause.toTitle,
+        run: () => {
+          confirm.setFocus(0);
+          this.push(confirm);
+        },
+      },
+    ]);
+    this.mapScreen = mapScreen;
+    this.stack = new ScreenStack<MenuScreen>(this.titleRoot);
+
+    this.build(parent);
+    window.addEventListener('keydown', (e) => this.onKey(e));
+  }
+
+  private readonly mapScreen: MapScreen;
+
+  get visible(): boolean {
+    return this.open;
+  }
+
+  /** `at: 'map'` abre a pausa já no mapa (a tecla do mapa). */
+  show(mode: MenuMode, at?: 'map'): void {
+    this.mode = mode;
+    this.open = true;
+    this.shownAt = performance.now();
+    const root = mode === 'title' ? this.titleRoot : this.pauseRoot;
+    root.setFocus(0);
+    this.stack.reset(root);
+    if (at === 'map') this.stack.push(this.mapScreen);
+    this.pad.reset(currentPad());
+    this.root.dataset.mode = mode;
+    this.root.classList.add('open');
+    this.render();
+  }
+
+  hide(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.stack.top.close?.();
+    this.root.classList.remove('open');
+  }
+
+  /** Todo frame, com o menu aberto: lê o controle. */
+  update(frameDt: number): void {
+    if (!this.open) return;
+    for (const cmd of this.pad.poll(currentPad(), frameDt)) {
+      // Um comando pode fechar o menu; o resto da fila morre com ele
+      if (this.open) this.command(cmd);
+    }
+  }
+
+  private command(cmd: NavCommand): void {
+    if (cmd === 'close') {
+      if (this.mode === 'paused') this.host.resume();
+      return;
+    }
+    if (this.stack.top.command(cmd)) return;
+    if (cmd === 'back') this.back();
+  }
+
+  private push(screen: MenuScreen): void {
+    this.stack.top.close?.();
+    this.stack.push(screen);
+    this.render();
+  }
+
+  private back(): void {
+    const leaving = this.stack.top;
+    if (this.stack.pop()) {
+      leaving.close?.();
+      this.render();
+    } else if (this.mode === 'paused') {
+      this.host.resume();
+    }
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    // A tecla que abriu o menu (ex.: Esc sem o mouse preso) não pode também fechá-lo
+    if (!this.open || e.timeStamp <= this.shownAt) return;
+    if (this.stack.top.rawKey?.(e)) {
+      e.preventDefault();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const { pause, map } = this.settings.value.bindings;
+    const cmd = keyCommand(e.code, [pause, map]);
+    if (!cmd) return;
+    e.preventDefault();
+    this.command(cmd);
+  }
+
+  private render(): void {
+    const screen = this.stack.top;
+    const atRoot = this.stack.depth === 1;
+    this.root.dataset.root = String(atRoot);
+    this.heading.textContent = screen.title;
+    this.sideKanji.textContent = screen.kanji;
+    this.backButton.hidden = atRoot;
+    this.hint.textContent = screen.hint;
+    this.body.replaceChildren(screen.el);
+    screen.open?.();
+  }
+
+  private build(parent: HTMLElement): void {
+    const paper = el('div', 'scroll-paper');
+    const header = el('header', 'menu-header');
+    this.backButton.type = 'button';
+    this.backButton.addEventListener('click', () => this.back());
+    header.append(this.heading, this.backButton);
+    const content = el('div', 'scroll-content');
+    content.append(header, this.body, this.hint);
+    const side = el('aside', 'scroll-side');
+    side.append(this.sideKanji, el('div', 'seal seal-big', text.gameKanji));
+    paper.append(content, side);
+
+    const scroll = el('div', 'scroll');
+    scroll.setAttribute('role', 'dialog');
+    scroll.setAttribute('aria-modal', 'true');
+    scroll.append(el('div', 'scroll-rod scroll-rod-left'), paper, el('div', 'scroll-rod scroll-rod-right'));
+    this.root.append(el('div', 'menu-veil'), scroll);
+    // Um botão clicado não deve guardar o foco do navegador: Enter e Espaço são do menu
+    this.root.addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
+    parent.append(this.root);
+  }
+}
+
+function currentPad(): Gamepad | null {
+  return navigator.getGamepads?.().find((p) => p && p.connected) ?? null;
+}
