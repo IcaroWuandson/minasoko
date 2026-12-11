@@ -9,6 +9,7 @@ import { GameState } from './core/game-state';
 import { GameSounds } from './core/game-sounds';
 import { GAME_SCORE, GenerativeMusic, MENU_SCORE, STORY_SCORE } from './core/generative-music';
 import { SettingsStore, browserStorage, createDefaults, type Settings } from './core/settings';
+import { QualityGovernor, deviceResolution, guessLevel, readDeviceHints, resolveGraphics } from './core/quality';
 import { PlayerController } from './player/player-controller';
 import { CameraRig } from './player/camera-rig';
 import { TestLevel } from './world/test-level';
@@ -45,8 +46,17 @@ async function main(): Promise<void> {
 
   // Renderização
   const settings = new SettingsStore(browserStorage(), createDefaults(Math.min(devicePixelRatio, 2)));
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(settings.value.graphics.resolution);
+  // Qualidade: no automático o nível parte do que ficou salvo ou, na primeira vez, de um palpite
+  // pelo aparelho; daí em diante o governador ajusta pelo tempo de quadro
+  const startQuality = settings.value.graphics;
+  const firstLevel = startQuality.autoLevel ?? guessLevel(readDeviceHints());
+  const fixedLevel = startQuality.quality === 'auto' ? firstLevel : startQuality.quality === 'custom' ? 'high' : startQuality.quality;
+  // A suavização de bordas só se escolhe ao criar o render: no nível baixo ela fica de fora
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: fixedLevel !== 'low', powerPreference: 'high-performance' });
+  // Com o nome da placa de vídeo o palpite da primeira vez melhora
+  const governor = new QualityGovernor(startQuality.autoLevel ?? guessLevel(readDeviceHints(renderer.getContext())));
+  if (startQuality.autoLevel === null) settings.update('graphics', { autoLevel: governor.level });
+  renderer.setPixelRatio(resolveGraphics(settings.value.graphics).resolution);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   // O Mogu da tela de início é cortado na linha d'água
@@ -149,6 +159,7 @@ async function main(): Promise<void> {
   let music = new GenerativeMusic(audio.context, audio.channelInput('music'), score);
   let gates = mapOf() ? new GateWatch(mapOf()!.def) : null;
 
+  const hud = new Hud(uiRoot);
   // Configurações do jogador: valem agora e a cada mudança no menu
   type ShadowLight = THREE.Light & { shadow: THREE.LightShadow };
   let fogBase: { near: number; far: number } | null = null;
@@ -165,12 +176,20 @@ async function main(): Promise<void> {
     });
   };
   readWorld();
+  let lastQuality = settings.value.graphics.quality;
   const applySettings = (s: Readonly<Settings>): void => {
-    renderer.setPixelRatio(s.graphics.resolution);
+    // "Restaurar padrão" apaga o nível do automático: ele segue de onde o governador está
+    if (s.graphics.autoLevel === null) return settings.update('graphics', { autoLevel: governor.level });
+    if (s.graphics.quality !== lastQuality) {
+      lastQuality = s.graphics.quality;
+      if (lastQuality === 'auto') governor.reset(s.graphics.autoLevel);
+    }
+    const g = resolveGraphics(s.graphics, governor.scale);
+    if (renderer.getPixelRatio() !== g.resolution) renderer.setPixelRatio(g.resolution);
     for (const { light, size } of shadowLights) {
       const shadow = light.shadow;
-      light.castShadow = s.graphics.shadows !== 'off';
-      const wanted = s.graphics.shadows === 'low' ? size / 2 : size;
+      light.castShadow = g.shadows !== 'off';
+      const wanted = g.shadows === 'low' ? size / 2 : size;
       if (shadow.mapSize.x !== wanted) {
         shadow.mapSize.set(wanted, wanted);
         shadow.map?.dispose();
@@ -178,17 +197,22 @@ async function main(): Promise<void> {
       }
     }
     if (fogBase && scene.fog instanceof THREE.Fog) {
-      scene.fog.near = fogBase.near * s.graphics.viewDistance;
-      scene.fog.far = fogBase.far * s.graphics.viewDistance;
+      scene.fog.near = fogBase.near * g.viewDistance;
+      scene.fog.far = fogBase.far * g.viewDistance;
     } else if (scene.fog instanceof THREE.FogExp2) {
-      scene.fog.density = fogDensity / s.graphics.viewDistance;
+      scene.fog.density = fogDensity / g.viewDistance;
     }
     // Na tela de início o campo de visão é o do plano da câmera
     if (camera.fov !== s.camera.fov && !title?.showing) {
       camera.fov = s.camera.fov;
       camera.updateProjectionMatrix();
     }
-    if (level instanceof WorldLevel) level.setGrass(s.graphics.grass);
+    if (level instanceof WorldLevel) {
+      level.setGrass(g.grass);
+      level.setTreeShadows(g.treeShadows);
+      level.setWildlifeRange(g.wildlifeRange);
+    }
+    if (!s.graphics.showFps) hud.setFps(null);
     cam.invertY = s.camera.invertY;
     audio.setVolumes(s.audio.master, s.audio.music, s.audio.sfx);
   };
@@ -197,7 +221,6 @@ async function main(): Promise<void> {
 
   // Estado do jogo: título → jogando ⇄ pausado. Só "jogando" lê o input do jogo.
   const game = new GameState(params.has('notitle') ? 'playing' : 'title');
-  const hud = new Hud(uiRoot);
   // O mapa é amostrado do terreno na primeira vez que o jogador abre; só o mundo aberto tem
   let mapData: MapData | null = null;
   const menuSounds = new MenuSounds(audio.context, audio.channelInput('sfx'));
@@ -348,7 +371,7 @@ async function main(): Promise<void> {
   gc.add(cameraConfig, 'distance', 2, 12);
   gc.add(cameraConfig, 'height', 0.5, 3);
   gc.add(cameraConfig, 'sensitivity', 0.2, 3);
-  // Campo de visão e resolução interna são configurações do jogador: o debug escreve nas mesmas
+  // O campo de visão é configuração do jogador: o debug escreve na mesma
   const shared = {
     get fov(): number {
       return settings.value.camera.fov;
@@ -356,16 +379,12 @@ async function main(): Promise<void> {
     set fov(v: number) {
       settings.update('camera', { fov: v });
     },
-    // Resolução interna: 1 = um pixel por ponto da tela; menos que isso dá o ar de console antigo
-    get scale(): number {
-      return settings.value.graphics.resolution;
-    },
-    set scale(v: number) {
-      settings.update('graphics', { resolution: v });
-    },
   };
   gc.add(shared, 'fov', 40, 100, 1).listen();
-  debug.gui.add(shared, 'scale', 0.25, 2, 0.05).name('Resolução interna').listen();
+  // Gasta tempo à toa em cada quadro, para ver a qualidade automática descer e voltar a subir.
+  // Como numa placa fraca, o gasto cai com o número de pixels: `ms` é o de resolução cheia.
+  const strain = { ms: 0 };
+  debug.gui.add(strain, 'ms', 0, 80, 1).name('Carga artificial (ms)');
   debug.gui.add(physics, 'debugEnabled').name('Colisores (Rapier)');
   debug.gui.add({ respawn: () => player.teleport(level.spawn) }, 'respawn').name('Respawn');
   // Troca de cena: recarrega a página com ?scene=...
@@ -423,6 +442,8 @@ async function main(): Promise<void> {
       title = await createTitle();
       readWorld();
       applySettings(settings.value);
+      // O mapa novo ainda compila shaders e monta a sombra: esses quadros não contam
+      governor.hold();
       next.addDebug(debug.gui);
     } finally {
       swapping = false;
@@ -473,6 +494,31 @@ async function main(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
   });
+
+  // Aba voltando do segundo plano: os primeiros quadros não dizem nada do desempenho
+  document.addEventListener('visibilitychange', () => governor.hold());
+
+  // Qualidade automática e contador de FPS: uma vez por quadro, com o tempo que ele levou
+  let fpsTime = 0;
+  let fpsFrames = 0;
+  const watchFrame = (frameDt: number): void => {
+    const g = settings.value.graphics;
+    const auto = g.quality === 'auto';
+    // No menu de pausa o mundo está parado: o quadro sai mais leve do que no jogo
+    if (auto && game.mode !== 'paused' && !swapping && governor.sample(frameDt)) {
+      // Trocar de nível mexe em sombras, grama e névoa; a resolução dinâmica, só no tamanho do quadro
+      if (governor.level !== g.autoLevel) settings.update('graphics', { autoLevel: governor.level });
+      else renderer.setPixelRatio(resolveGraphics(g, governor.scale).resolution);
+    }
+    if (!g.showFps) return;
+    fpsTime += frameDt;
+    fpsFrames++;
+    if (fpsTime < 0.5) return;
+    const fps = Math.round(fpsFrames / fpsTime);
+    fpsTime = fpsFrames = 0;
+    const mode = auto ? `${text.settings.qualityOptions.auto.toLowerCase()}: ${text.settings.qualityOptions[governor.level].toLowerCase()}` : text.settings.qualityOptions[g.quality].toLowerCase();
+    hud.setFps(`${fps} fps · ${mode} · ${renderer.getPixelRatio().toFixed(2).replace('.', ',')}×`);
+  };
 
   // Loop: lógica e física em passo fixo, render interpolado.
   // Pausado, o mundo congela (nem a física nem o relógio dos shaders andam) mas a cena segue
@@ -526,6 +572,11 @@ async function main(): Promise<void> {
       }
       physics.updateDebug();
       renderer.render(scene, camera);
+      if (strain.ms > 0) {
+        const until = performance.now() + strain.ms * (renderer.getPixelRatio() / deviceResolution()) ** 2;
+        while (performance.now() < until);
+      }
+      watchFrame(frameDt);
       debug.update();
       menu.update(frameDt);
       hud.setStatus(
@@ -549,7 +600,7 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, mogu, state: game, settings, menu, sounds, music, title, loadMap, travel, toTitle } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, mogu, state: game, settings, governor, strain, renderer, menu, sounds, music, title, loadMap, travel, toTitle } });
 
   // Tudo pronto e a cena já rodando: a abertura esmaece e o menu entra
   if (boot) {

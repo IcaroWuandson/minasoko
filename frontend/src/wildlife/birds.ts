@@ -51,6 +51,10 @@ interface Flock {
 
 const air = new Perlin(4401);
 const TAU = Math.PI * 2;
+/** Distância (m) até onde uma ave é desenhada, com o alcance em 1. */
+const SIGHT = 260;
+/** Fora de vista, a ave é atualizada um quadro a cada tantos. */
+const UNSEEN_EVERY = 4;
 const scratch = new THREE.Vector3();
 const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -277,6 +281,9 @@ export class Birds {
   private readonly flocks: Flock[] = [];
   private readonly groups = new Map<BirdSpecies, PerchGroup[]>();
   private settled = false;
+  /** Multiplica a distância até onde as aves são desenhadas (nível de qualidade). */
+  range = 1;
+  private frame = 0;
 
   constructor(
     private readonly models: BirdModels,
@@ -381,11 +388,15 @@ export class Birds {
         }
       }
     }
-    for (const bird of this.birds) {
-      bird.update(step, time, this.world);
-      // Longe da câmera a ave continua voando, mas não precisa ser desenhada
-      if (eye) bird.rig.object.visible = near(eye, bird.position, 260);
-    }
+    const reach = SIGHT * this.range;
+    this.frame++;
+    this.birds.forEach((bird, i) => {
+      // Longe da câmera a ave continua voando, mas não é desenhada e é atualizada menos vezes
+      const seen = !eye || near(eye, bird.position, reach);
+      if (seen) bird.update(step, time, this.world);
+      else if ((this.frame + i) % UNSEEN_EVERY === 0) bird.update(Math.min(step * UNSEEN_EVERY, 0.1), time, this.world);
+      if (eye) bird.rig.object.visible = seen;
+    });
   }
 
   /** Solta o pouso atual e reserva outro, livre e longe da ameaça (se houver). */

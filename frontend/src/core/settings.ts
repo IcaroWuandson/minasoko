@@ -2,9 +2,17 @@ import { DEFAULT_BINDINGS, validBindings, type Bindings } from '../data/bindings
 
 export type ShadowQuality = 'off' | 'low' | 'high';
 export type GrassDensity = 'off' | 'low' | 'high';
+/** Nível de qualidade: um conjunto pronto de resolução, sombras, grama e alcance (core/quality.ts). */
+export type QualityLevel = 'low' | 'medium' | 'high';
+/** `auto`: o jogo escolhe o nível pelo tempo de quadro; `custom`: valem os campos ajustados à mão. */
+export type QualityMode = 'auto' | QualityLevel | 'custom';
 
 export interface Settings {
   graphics: {
+    quality: QualityMode;
+    /** Nível em que o modo automático está (null: ainda não escolheu neste navegador). */
+    autoLevel: QualityLevel | null;
+    // Resolução, sombras, grama e distância: valem com `quality: 'custom'`
     /** Resolução interna (pixel ratio do render): menos que 1 dá o ar de console antigo. */
     resolution: number;
     shadows: ShadowQuality;
@@ -12,6 +20,8 @@ export interface Settings {
     grass: GrassDensity;
     /** Multiplica a distância da névoa da fase. */
     viewDistance: number;
+    /** Contador de quadros por segundo no canto da tela. */
+    showFps: boolean;
   };
   camera: {
     mouseSensitivity: number;
@@ -38,6 +48,8 @@ export const SETTINGS_RANGE = {
 
 const SHADOWS: readonly ShadowQuality[] = ['off', 'low', 'high'];
 const GRASS: readonly GrassDensity[] = ['off', 'low', 'high'];
+export const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
+export const QUALITY_MODES: readonly QualityMode[] = ['auto', 'low', 'medium', 'high', 'custom'];
 const STORAGE_KEY = 'minasoko.settings.v1';
 
 /** O mínimo de `Storage` que a loja usa; nos testes entra um objeto falso. */
@@ -46,7 +58,15 @@ export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
 /** `pixelRatio`: resolução inicial, a do aparelho (limitada), para o jogo abrir como abria antes. */
 export function createDefaults(pixelRatio = 1): Settings {
   return {
-    graphics: { resolution: clamp(pixelRatio, 0.25, 2), shadows: 'high', grass: 'high', viewDistance: 1 },
+    graphics: {
+      quality: 'auto',
+      autoLevel: null,
+      resolution: clamp(pixelRatio, 0.25, 2),
+      shadows: 'high',
+      grass: 'high',
+      viewDistance: 1,
+      showFps: false,
+    },
     camera: { mouseSensitivity: 1, stickSensitivity: 1, invertY: false, fov: 60 },
     audio: { master: 1, music: 0.8, sfx: 1 },
     bindings: { ...DEFAULT_BINDINGS },
@@ -71,6 +91,15 @@ export function sanitize(raw: unknown, defaults: Settings): Settings {
   const g = r.graphics as Record<string, unknown> | undefined;
   if (g && SHADOWS.includes(g.shadows as ShadowQuality)) out.graphics.shadows = g.shadows as ShadowQuality;
   if (g && GRASS.includes(g.grass as GrassDensity)) out.graphics.grass = g.grass as GrassDensity;
+  if (g && QUALITY_MODES.includes(g.quality as QualityMode)) out.graphics.quality = g.quality as QualityMode;
+  else if (g) {
+    // Salvo antes de existir a qualidade automática: quem já tinha mexido nas opções fica com elas
+    const d = createDefaults().graphics;
+    const touched = out.graphics.shadows !== d.shadows || out.graphics.grass !== d.grass || out.graphics.viewDistance !== d.viewDistance;
+    out.graphics.quality = touched ? 'custom' : 'auto';
+  }
+  if (g && (g.autoLevel === null || QUALITY_LEVELS.includes(g.autoLevel as QualityLevel))) out.graphics.autoLevel = g.autoLevel as QualityLevel | null;
+  if (g && typeof g.showFps === 'boolean') out.graphics.showFps = g.showFps;
   const c = r.camera as Record<string, unknown> | undefined;
   if (c && typeof c.invertY === 'boolean') out.camera.invertY = c.invertY;
   if (validBindings(r.bindings)) {

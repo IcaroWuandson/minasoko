@@ -5,6 +5,7 @@ import { cellRandom } from '../core/random';
 import { applyRetroMaterials, lightBothSides } from '../render/retro-material';
 import { applyWind } from '../render/wind';
 import { cover, groveAt, trailAt } from './ground-cover';
+import { boundInstances, groupByBlock, hideBeyond } from './instance-blocks';
 import type { Terrain } from './terrain';
 import { HILL, lakeDistance } from './terrain-shape';
 import { SITES, distanceToSite, type Site } from './village-layout';
@@ -300,11 +301,13 @@ export async function loadTreeModels(load: (url: string) => Promise<GLTF>): Prom
 }
 
 /**
- * Desenha as árvores: uma malha instanciada por variação de cada espécie (três chamadas de desenho
- * por espécie para a mata toda), com vento no vertex shader e sombra recortada pela folhagem.
+ * Desenha as árvores: malhas instanciadas por variação de cada espécie, em blocos do mapa, com
+ * vento no vertex shader e sombra recortada pela folhagem. Só os blocos na frente da câmera (e,
+ * na sombra, os que tocam a caixa do sol) são desenhados.
  */
 export class Forest {
   readonly object = new THREE.Group();
+  private readonly meshes: THREE.InstancedMesh[] = [];
 
   constructor(models: TreeModels, spots: TreeSpot[]) {
     const matrix = new THREE.Matrix4();
@@ -324,29 +327,50 @@ export class Forest {
         if (!source?.isMesh) throw new Error(`Variação "${name}" não encontrada em ${treeModelUrl(species)}`);
         const mine = spots.filter((s) => s.species === species && s.variant === variant);
         const material = applyWind(lightBothSides((source.material as THREE.MeshLambertMaterial).clone()), flex);
-        const mesh = new THREE.InstancedMesh(source.geometry, material, mine.length);
-        mine.forEach((s, i) => {
-          position.set(s.x, s.y - 0.1, s.z);
-          quaternion.setFromAxisAngle(up, s.yaw);
-          scale.setScalar(s.scale);
-          mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
-        });
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.name = `forest-${name}`;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        // A caixa de recorte de malhas instanciadas não acompanha o vento; a mata é sempre desenhada
-        mesh.frustumCulled = false;
         // Sombra com o mesmo recorte e o mesmo vento da folhagem
-        mesh.customDepthMaterial = applyWind(
+        const depth = applyWind(
           new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: material.map, alphaTest: material.alphaTest }),
           flex,
         );
-        this.object.add(mesh);
+        groupByBlock(mine).forEach((block, n) => {
+          const mesh = new THREE.InstancedMesh(source.geometry, material, block.length);
+          block.forEach((s, i) => {
+            position.set(s.x, s.y - 0.1, s.z);
+            quaternion.setFromAxisAngle(up, s.yaw);
+            scale.setScalar(s.scale);
+            mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
+          });
+          // O contorno não acompanha o vento: a folga cobre o balanço da copa
+          boundInstances(mesh, WIND_MARGIN);
+          mesh.name = `forest-${name}-${n}`;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.customDepthMaterial = depth;
+          this.meshes.push(mesh);
+          this.object.add(mesh);
+        });
       });
     }
   }
+
+  /** Quantas árvores estão sendo desenhadas (as dos blocos visíveis). */
+  get count(): number {
+    return this.meshes.reduce((n, mesh) => n + mesh.count, 0);
+  }
+
+  /** Liga ou desliga a sombra das árvores (nível de qualidade). */
+  setShadows(on: boolean): void {
+    for (const mesh of this.meshes) mesh.castShadow = on;
+  }
+
+  /** Todo frame: esconde os blocos que a névoa já cobriu. `far`: onde a névoa fecha. */
+  update(eye: THREE.Vector3, far: number): void {
+    hideBeyond(this.meshes, eye, far);
+  }
 }
+
+/** Quanto (m) o vento chega a deslocar a ponta de uma árvore, com folga. */
+const WIND_MARGIN = 3;
 
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));

@@ -163,6 +163,8 @@ export class WorldLevel implements Level {
   readonly waters: RetroWater[];
   private readonly ground: WorldGround;
   private readonly grass: Grass;
+  private readonly forest: Forest;
+  private readonly rocks: Rocks;
   readonly birds: Birds;
   readonly animals: Animals;
   readonly enemies: Enemies;
@@ -243,8 +245,9 @@ export class WorldLevel implements Level {
     );
     for (const water of this.waters) this.root.add(water.mesh);
 
-    this.root.add(new Forest(trees, ground.trees).object);
-    this.root.add(new Rocks(rocks, ground.rocks).object);
+    this.forest = new Forest(trees, ground.trees);
+    this.rocks = new Rocks(rocks, ground.rocks);
+    this.root.add(this.forest.object, this.rocks.object);
 
     // Grama: nasce onde a malha do chão pinta grama (o primeiro dos quatro pesos de cada vértice)
     const splat = terrainMesh.geometry.getAttribute('splat');
@@ -364,7 +367,11 @@ export class WorldLevel implements Level {
     camera.getWorldDirection(this.forward);
     camera.getWorldPosition(this.focus).addScaledVector(this.forward, 12);
     this.aimSun(this.focus);
-    this.birds.update(frameDt, time, player ?? null, camera.getWorldPosition(this.eye));
+    camera.getWorldPosition(this.eye);
+    // Além da névoa nada aparece: mata e pedras de lá nem entram no desenho
+    this.forest.update(this.eye, this.fog.far);
+    this.rocks.update(this.eye, this.fog.far);
+    this.birds.update(frameDt, time, player ?? null, this.eye);
     this.animals.update(frameDt, time, player ?? null, this.eye);
     this.enemies.update(frameDt, time, this.eye);
   }
@@ -372,6 +379,17 @@ export class WorldLevel implements Level {
   /** Opção "Grama" das configurações. */
   setGrass(density: GrassDensity): void {
     this.grass.setDensity(density);
+  }
+
+  /** Nível de qualidade: as árvores projetam sombra ou não. */
+  setTreeShadows(on: boolean): void {
+    this.forest.setShadows(on);
+  }
+
+  /** Nível de qualidade: multiplica a distância até onde animais e aves são desenhados. */
+  setWildlifeRange(factor: number): void {
+    this.animals.range = factor;
+    this.birds.range = factor;
   }
 
   waterDepthAt(x: number, y: number, z: number): number {
