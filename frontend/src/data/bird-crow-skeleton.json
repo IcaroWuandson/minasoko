@@ -1,0 +1,110 @@
+{
+  "generatedBy": "tools/blender/build-bird-crow.py",
+  "measures": {
+    "span": 1.0,
+    "length": 0.63,
+    "height": 0.27,
+    "legLength": 0.12
+  },
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "body",
+      "parent": "root",
+      "position": [
+        0.0,
+        0.16,
+        0.0
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "body",
+      "position": [
+        0.0,
+        0.02,
+        0.11
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.045,
+        0.09
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "body",
+      "position": [
+        0.0,
+        0.01,
+        -0.11
+      ]
+    },
+    {
+      "name": "wing_L",
+      "parent": "body",
+      "position": [
+        0.06,
+        0.04,
+        0.05
+      ]
+    },
+    {
+      "name": "wingtip_L",
+      "parent": "wing_L",
+      "position": [
+        0.2,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "wing_R",
+      "parent": "body",
+      "position": [
+        -0.06,
+        0.04,
+        0.05
+      ]
+    },
+    {
+      "name": "wingtip_R",
+      "parent": "wing_R",
+      "position": [
+        -0.2,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "leg_L",
+      "parent": "body",
+      "position": [
+        0.035,
+        -0.04,
+        -0.01
+      ]
+    },
+    {
+      "name": "leg_R",
+      "parent": "body",
+      "position": [
+        -0.035,
+        -0.04,
+        -0.01
+      ]
+    }
+  ]
+}
