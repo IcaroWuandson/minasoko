@@ -23,7 +23,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
-from lib import export, preview  # noqa: E402
+from lib import export, tree  # noqa: E402
 from lib.mesh import MeshBuilder, ring  # noqa: E402
 from lib.textures import Canvas, fbm2, mix, smoothstep, srgb  # noqa: E402
 
@@ -247,24 +247,7 @@ def build_pine(seed, height, lean, bend, spread, radius, branches, sweep):
 def main():
     export.reset_scene()
     image = paint_texture(os.path.join(ROOT, 'assets-src', 'textures', 'tree-pine.png'))
-    material = preview.make_material('tree-pine', image, cutout=True)
-
-    objects, report = [], []
-    for i, (name, params) in enumerate(VARIANTS.items()):
-        mb = build_pine(**params)
-        obj = mb.to_object(f'pine_{name}', material)
-        obj.location.x = (i - 1) * 7.0  # lado a lado no .blend; o jogo usa só a malha
-        objects.append(obj)
-        report.append(f'{name}={mb.triangles}')
-
-    preview.setup_scene(height=9)
-    export.save_blend(os.path.join(ROOT, 'assets-src', 'tree-pine.blend'))
-    size = export.export_glb(os.path.join(ROOT, 'frontend', 'public', 'assets', 'models', 'tree-pine.glb'), objects)
-    preview.render_views(
-        os.path.join(ROOT, 'docs', 'previews', 'tree-pine.png'), objects,
-        angles=(0, 120), center=4.4, height=22, res=(1000, 480),
-    )
-    print(f'TREE_PINE_OK triangulos {" ".join(report)} glb={size / 1024:.0f} KB textura={TEX}px')
+    tree.finish('pine', {name: build_pine(**params) for name, params in VARIANTS.items()}, image, spacing=7.0)
 
 
 main()

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core/game-state';
 import { Physics } from '../src/core/physics';
 import type { BuildingModel } from '../src/world/buildings';
-import { PINE_VARIANTS } from '../src/world/forest';
+import { TREE_VARIANTS, type TreeModels } from '../src/world/forest';
 import { playerConfig } from '../src/data/config';
 import { GateWatch, gateArrival, gateSiteOf, inGateZone } from '../src/world/gates';
 import { HOME_MAP, MAPS, getMap } from '../src/world/maps';
@@ -14,14 +14,14 @@ import { fromSite } from '../src/world/village-layout';
 import { WorldLevel, buildWorldGround, waterDepth } from '../src/world/world-level';
 
 /** Um pinheiro de mentira: só as três variações que a floresta procura no .glb. */
-function fakePine(): GLTF {
+function fakePine(): TreeModels {
   const scene = new THREE.Group();
-  for (const name of PINE_VARIANTS) {
+  for (const variant of TREE_VARIANTS) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 4, 1), new THREE.MeshLambertMaterial());
-    mesh.name = name;
+    mesh.name = `pine_${variant}`;
     scene.add(mesh);
   }
-  return { scene } as unknown as GLTF;
+  return { pine: { scene } as unknown as GLTF };
 }
 
 /** Uma construção de mentira para cada modelo do mapa: um cubo com colisão, em todas as peças. */

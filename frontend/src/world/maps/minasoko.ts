@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { palette } from '../../data/palette';
+import { MINASOKO_TREES } from '../forest';
 import { LAKE, SEA_LEVEL, WORLD_SIZE, lakeDistance, siteHeight, terrainHeight } from '../terrain-shape';
 import { CAMP, SITES, VILLAGE_CENTER } from '../village-layout';
 import type { MapDefinition, Mood } from './map-definition';
@@ -103,5 +104,6 @@ export const MINASOKO: MapDefinition = {
   ],
   fog: { near: 45, far: 330 },
   mood: { day: DAY, dusk: DUSK },
+  trees: MINASOKO_TREES,
   gates: [{ id: 'norte', site: 'portão do norte', to: { map: 'iwane', gate: 'sul' } }],
 };

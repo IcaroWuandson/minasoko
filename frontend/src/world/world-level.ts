@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import type GUI from 'lil-gui';
-import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Assets } from '../core/assets';
 import type { Physics, RAPIER } from '../core/physics';
 import { disposeObject } from '../render/dispose';
 import { RetroSky } from '../render/retro-sky';
 import { RetroWater } from '../render/retro-water';
 import { wind } from '../render/wind';
-import { Forest, PINE_MODEL_URL, addTreeColliders, scatterPines, type TreeSpot } from './forest';
+import { Forest, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
 import type { Level } from './level';
 import type { MapDefinition, WaterBody } from './maps/map-definition';
 import { MINASOKO } from './maps/minasoko';
@@ -24,7 +23,7 @@ export interface WorldGround {
   spawn: THREE.Vector3;
   /** Uma máscara por água do mapa, na mesma ordem de `def.waters` (ver Terrain.flood). */
   waterMasks: Uint8Array[];
-  pines: TreeSpot[];
+  trees: TreeSpot[];
 }
 
 /** Monta o chão de um mapa: terreno e árvores, com os colisores. Sem `def`, o de Minasoko. */
@@ -34,14 +33,14 @@ export function buildWorldGround(physics: Physics, def: MapDefinition = MINASOKO
   const spawn = flattestSpot(terrain, def.spawnNear.x, def.spawnNear.z, 2);
   spawn.y = terrain.heightAt(spawn.x, spawn.z) + 0.05;
   const waterMasks = def.waters.map((w) => terrain.flood(w.level, w.source.x, w.source.z));
-  const pines = scatterPines(terrain, {
+  const trees = scatterTrees(terrain, {
     seaLevel: def.seaLevel,
     waterDepth: (x, y, z) => waterDepth(def.waters, waterMasks, terrain, x, y, z),
     clearings: worldClearings(spawn, def),
     ...def.trees,
   });
-  addTreeColliders(physics, pines);
-  return { terrain, spawn, pines, waterMasks };
+  addTreeColliders(physics, trees);
+  return { terrain, spawn, trees, waterMasks };
 }
 
 /** Onde não nasce árvore: em volta do spawn e no chão nivelado das construções (com folga). */
@@ -131,9 +130,9 @@ export class WorldLevel implements Level {
 
   static async load(def: MapDefinition, physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
     const names = [...new Set(def.sites.flatMap((s) => s.pieces.map((p) => p.model)))];
-    const [textures, pine, ...models] = await Promise.all([
+    const [textures, trees, ...models] = await Promise.all([
       loadTerrainTextures(),
-      assets.loadGLTF(PINE_MODEL_URL),
+      loadTreeModels((url) => assets.loadGLTF(url)),
       // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
       ...names.map((name) =>
         loadBuilding(assets, name).catch((err) => {
@@ -142,7 +141,7 @@ export class WorldLevel implements Level {
         }),
       ),
     ]);
-    return new WorldLevel(def, physics, scene, textures, pine, models.filter((m): m is BuildingModel => m !== null));
+    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null));
   }
 
   constructor(
@@ -150,7 +149,7 @@ export class WorldLevel implements Level {
     private readonly physics: Physics,
     private readonly scene: THREE.Scene,
     private readonly textures: TerrainTextures,
-    pine: GLTF,
+    trees: TreeModels,
     buildings: BuildingModel[] = [],
   ) {
     const day = def.mood.day;
@@ -180,7 +179,7 @@ export class WorldLevel implements Level {
     );
     for (const water of this.waters) this.root.add(water.mesh);
 
-    this.root.add(new Forest(pine, ground.pines).object);
+    this.root.add(new Forest(trees, ground.trees).object);
 
     // Construções: cada peça no chão nivelado do seu terreno
     for (const site of def.sites) {

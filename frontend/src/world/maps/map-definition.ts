@@ -92,7 +92,7 @@ export interface MapDefinition {
   gates: Gate[];
   /** O que este mapa tem de diferente no chão, nas árvores, no horizonte, na música e no vento. */
   ground?: GroundLook;
-  trees?: Pick<ScatterOptions, 'density' | 'coastal' | 'treeline' | 'salt'>;
+  trees?: Pick<ScatterOptions, 'density' | 'coastal' | 'treeline' | 'salt' | 'species' | 'local'>;
   backdrop?: Omit<DistantBackdropOptions, 'haze' | 'sunDir'>;
   score?: Score;
   /** Força do som do vento (0 a 1). */

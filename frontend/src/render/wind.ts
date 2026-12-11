@@ -17,8 +17,9 @@ export const wind = {
  *  - a folhagem treme, mais quanto mais longe do tronco;
  *  - rajadas são uma onda larga de Perlin noise que atravessa o mapa, então um bosque não balança
  *    todo igual.
+ * `flex`: quanto o tronco verga (1 = pinheiro; cedro, que é uma coluna, menos; bambu, mais).
  */
-export function applyWind<T extends THREE.Material>(material: T): T {
+export function applyWind<T extends THREE.Material>(material: T, flex = 1): T {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
@@ -45,7 +46,7 @@ export function applyWind<T extends THREE.Material>(material: T): T {
           float gust = 0.55 + 0.45 * perlin3(vec3((root.xz - uWindDir * t * 6.0) * 0.025, t * 0.15), 7u);
           float h = max(position.y, 0.0);
           float sway = sin(t * 1.3 + root.x * 0.31 + root.z * 0.17);
-          vec2 bend = uWindDir * uWindStrength * gust * (0.6 + 0.4 * sway) * h * h * 0.0022;
+          vec2 bend = uWindDir * uWindStrength * gust * (0.6 + 0.4 * sway) * h * h * ${(0.0022 * flex).toFixed(5)};
           float reach = min(length(position.xz), 2.5);
           vec3 q = (position + root) * 0.7;
           vec3 flutter = vec3(
@@ -61,7 +62,7 @@ export function applyWind<T extends THREE.Material>(material: T): T {
   };
   // Materiais com e sem vento não podem dividir o mesmo programa compilado
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|wind`;
+  material.customProgramCacheKey = () => `${key()}|wind${flex}`;
   material.needsUpdate = true;
   return material;
 }
