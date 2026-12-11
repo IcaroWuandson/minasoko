@@ -180,7 +180,7 @@ export function scatterRocks(terrain: Terrain, opts: RockScatterOptions): RockSp
         const x = -half + (cx + 0.5 + (cellRandom(cx, cz, salt + 1) - 0.5) * 0.7) * habitat.cell;
         const z = -half + (cz + 0.5 + (cellRandom(cx, cz, salt + 2) - 0.5) * 0.7) * habitat.cell;
         // Longe da borda do mapa: lá fica o paredão
-        if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6) continue;
+        if (Math.abs(x) > half - 14 || Math.abs(z) > half - 14) continue;
         const ground = terrain.heightAt(x, z);
         const slope = terrain.slopeAt(x, z);
         if (slope > habitat.slope) continue;
