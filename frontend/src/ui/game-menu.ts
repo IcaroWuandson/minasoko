@@ -4,7 +4,7 @@ import '@fontsource/yuji-syuku/japanese-400.css';
 import './game-menu.css';
 import type { SettingsStore } from '../core/settings';
 import { keyCommand, PadNavigator, ScreenStack, type NavCommand } from './menu-nav';
-import type { MenuMusic } from './menu-music';
+import type { GenerativeMusic } from '../core/generative-music';
 import type { MenuSound, MenuSounds } from './menu-sounds';
 import { HelpScreen } from './screens/help-screen';
 import { ListScreen } from './screens/list-screen';
@@ -52,7 +52,7 @@ export class GameMenu {
     private readonly settings: SettingsStore,
     map: MapProvider,
     private readonly sounds: MenuSounds | null = null,
-    private readonly music: MenuMusic | null = null,
+    private readonly music: GenerativeMusic | null = null,
   ) {
     const settingsScreen = new SettingsScreen(settings);
     const helpScreen = new HelpScreen(settings);
