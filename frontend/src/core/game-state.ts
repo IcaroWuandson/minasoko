@@ -1,17 +1,20 @@
 /** Em que tela o jogo está. */
-export type GameMode = 'title' | 'playing' | 'paused';
+export type GameMode = 'title' | 'playing' | 'paused' | 'travel';
 
 const ALLOWED: Record<GameMode, readonly GameMode[]> = {
   title: ['playing'],
-  playing: ['paused'],
+  playing: ['paused', 'travel'],
   paused: ['playing', 'title'],
+  // Viagem entre mapas: a tela escurece, o outro mapa carrega e o jogo volta
+  travel: ['playing'],
 };
 
 type Listener = (mode: GameMode, previous: GameMode) => void;
 
 /**
- * Máquina de estados do jogo: título → jogando ⇄ pausado → título.
- * Só o estado `playing` avança o mundo; os outros dois mostram o menu.
+ * Máquina de estados do jogo: título → jogando ⇄ pausado → título, e jogando ⇄ viajando.
+ * Só o estado `playing` lê o input; `title` e `paused` mostram o menu; `travel` não mostra nada
+ * além do véu da viagem.
  */
 export class GameState {
   private current: GameMode;

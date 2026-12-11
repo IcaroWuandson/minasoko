@@ -134,6 +134,17 @@ export const SITES: Site[] = [
     ],
   },
   { name: 'torre do sino', x: 69, z: -29, yaw: -1.05, halfX: 4.5, halfZ: 4.5, blend: 8, pieces: [{ model: 'bell-tower', piece: 'bell-tower' }] },
+  // Ao pé das colinas do norte: a passagem para Iwane. A frente olha para o vale.
+  {
+    name: 'portão do norte',
+    x: 8,
+    z: -78,
+    yaw: 0,
+    halfX: 5.5,
+    halfZ: 6.5,
+    blend: 9,
+    pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.6, 2.6)],
+  },
   { name: 'pagode', x: 46, z: -32, yaw: -1.05, halfX: 7.5, halfZ: 7.5, blend: 10, pieces: [{ model: 'pagoda', piece: 'pagoda' }] },
 ];
 

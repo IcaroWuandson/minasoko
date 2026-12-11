@@ -13,6 +13,7 @@ import type { MapDefinition, WaterBody } from './maps/map-definition';
 import { MINASOKO } from './maps/minasoko';
 import { Terrain } from './terrain';
 import { createTerrainMesh, loadTerrainTextures, type TerrainTextures } from './terrain-mesh';
+import { yardOf } from './site-leveling';
 import { fromSite } from './village-layout';
 import { loadBuilding, placeBuilding, type BuildingModel } from './buildings';
 import { DistantBackdrop } from '../render/distant-backdrop';
@@ -37,6 +38,7 @@ export function buildWorldGround(physics: Physics, def: MapDefinition = MINASOKO
     seaLevel: def.seaLevel,
     waterDepth: (x, y, z) => waterDepth(def.waters, waterMasks, terrain, x, y, z),
     clearings: worldClearings(spawn, def),
+    ...def.trees,
   });
   addTreeColliders(physics, pines);
   return { terrain, spawn, pines, waterMasks };
@@ -168,11 +170,13 @@ export class WorldLevel implements Level {
       createTerrainMesh(this.terrain, textures, {
         seaLevel: def.seaLevel,
         lakes: def.waters.flatMap((w, i) => (w.muddy ? [{ mask: ground.waterMasks[i], level: w.level }] : [])),
+        yardAt: (x, z) => yardOf(def.sites, x, z),
+        look: def.ground,
       }),
     );
 
     this.waters = def.waters.map(
-      (w, i) => new RetroWater(this.terrain, { ...w.look, level: w.level, mask: ground.waterMasks[i], sky: day.reflection }),
+      (w, i) => new RetroWater(this.terrain, { ...w.look, level: w.level, mask: ground.waterMasks[i], sky: w.glow ?? day.reflection }),
     );
     for (const water of this.waters) this.root.add(water.mesh);
 
@@ -190,7 +194,7 @@ export class WorldLevel implements Level {
     }
     this.colliders = physics.collidersSince(mark);
 
-    this.backdrop = new DistantBackdrop({ haze: day.fog, sunDir: day.sunDir });
+    this.backdrop = new DistantBackdrop({ ...def.backdrop, haze: day.fog, sunDir: day.sunDir });
     this.root.add(this.backdrop.object);
 
     this.sky = new RetroSky({
@@ -274,7 +278,9 @@ export class WorldLevel implements Level {
     sky.uCloudiness.value = num('cloudiness');
     this.sunDir.copy(day.sunDir).lerp(dusk.sunDir, t).normalize();
     sky.uSunDir.value.copy(this.sunDir);
-    for (const water of this.waters) mix(water.uniforms.uSky.value, 'reflection');
+    this.waters.forEach((water, i) => {
+      if (!this.def.waters[i].glow) mix(water.uniforms.uSky.value, 'reflection');
+    });
     mix(this.sun.color, 'sunColor');
     this.sun.intensity = num('sunIntensity');
     mix(this.ambient.color, 'ambientSky');

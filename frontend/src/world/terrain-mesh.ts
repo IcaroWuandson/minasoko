@@ -16,6 +16,15 @@ export interface LakeShore {
   level: number;
 }
 
+/** O que muda no chão de um mapa para outro. Sem nada, é o chão verde de Minasoko. */
+export interface GroundLook {
+  /** Cor que multiplica o chão todo (poeira, cinza). */
+  tint?: THREE.ColorRepresentation;
+  /** A grama vira esta textura, menos em manchas: `grassKeep` (0 a 1) é quanto sobra dela. */
+  grassTo?: 'dirt' | 'rock' | 'sand';
+  grassKeep?: number;
+}
+
 /** Quantos metros cada textura cobre antes de repetir. */
 const TILE = { grass: 5, dirt: 4, rock: 7, sand: 5 };
 
@@ -41,8 +50,19 @@ export async function loadTerrainTextures(): Promise<TerrainTextures> {
 export function createTerrainMesh(
   terrain: Terrain,
   textures: TerrainTextures,
-  opts: { seaLevel: number; lakes?: LakeShore[] },
+  opts: {
+    seaLevel: number;
+    lakes?: LakeShore[];
+    /** Chão batido em volta das construções (0 a 1). Sem isto, o da vila de Minasoko. */
+    yardAt?: (x: number, z: number) => number;
+    look?: GroundLook;
+  },
 ): THREE.Mesh {
+  const yardOf = opts.yardAt ?? yardAt;
+  const look = opts.look ?? {};
+  const tone = new THREE.Color(look.tint ?? '#ffffff');
+  const swap = look.grassTo ? { dirt: 1, rock: 2, sand: 3 }[look.grassTo] : 0;
+  const weights = [0, 0, 0, 0];
   const { side, cells } = terrain;
   const count = side * side;
   const positions = new Float32Array(count * 3);
@@ -72,7 +92,7 @@ export function createTerrainMesh(
       // Terra: ladeiras, poucas manchas e trilhas finas (onde um ruído largo cruza o zero)
       const trail = trailAt(x, z);
       // ...e o chão batido em volta das construções
-      const yard = yardAt(x, z) * (0.75 + 0.25 * patch);
+      const yard = yardOf(x, z) * (0.75 + 0.25 * patch);
       let dirt = Math.max(smoothstep(21, 31, slope), smoothstep(0.34, 0.5, patch) * 0.7, trail * 0.9, yard);
       let shade = 1;
       for (const lake of lakes) {
@@ -86,14 +106,25 @@ export function createTerrainMesh(
       sand *= 1 - rock;
       dirt *= (1 - rock) * (1 - sand);
       const grass = Math.max(0, 1 - rock - sand - dirt);
-      splat.set([grass, dirt, rock, sand], i * 4);
+      weights[0] = grass;
+      weights[1] = dirt;
+      weights[2] = rock;
+      weights[3] = sand;
+      if (swap) {
+        // Mapas secos: a grama só sobra em manchas (as mesmas do mato que cobre a rocha)
+        const kept = (look.grassKeep ?? 0) * smoothstep(-0.1, 0.25, moss);
+        const gone = grass * (1 - kept);
+        weights[0] -= gone;
+        weights[swap] += gone;
+      }
+      splat.set(weights, i * 4);
 
       // Cor: manchas largas mais claras e amareladas, outras mais escuras e frias
       // Na rocha, faixas horizontais (camadas) que ondulam um pouco
       const strata = 0.1 * rock * tint.noise2(h * 0.22 + tint.noise2(x * 0.03, z * 0.03) * 2, 5.5);
       const m = (0.9 + 0.2 * tint.fbm2(x * 0.02 + 30, z * 0.02, 3) + strata) * shade;
       const warm = 0.05 * tint.noise2(x * 0.012, z * 0.012 + 60);
-      colors.set([m * (1 + warm), m, m * (1 - warm * 1.5)], i * 3);
+      colors.set([m * (1 + warm) * tone.r, m * tone.g, m * (1 - warm * 1.5) * tone.b], i * 3);
     }
   }
 

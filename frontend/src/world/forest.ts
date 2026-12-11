@@ -33,6 +33,14 @@ export interface ScatterOptions {
   waterDepth: (x: number, y: number, z: number) => number;
   /** Clareiras: nada nasce a menos de `radius` destes pontos. */
   clearings?: { x: number; z: number; radius: number }[];
+  /** Multiplica a quantidade de árvores (1 = a de Minasoko; 0 = nenhuma). */
+  density?: number;
+  /** Bosque denso logo atrás da praia (padrão: sim). Mapas sem mar não têm. */
+  coastal?: boolean;
+  /** Altura acima do nível de referência até onde nasce árvore (m). */
+  treeline?: number;
+  /** Muda o sorteio: dois mapas com o mesmo relevo não teriam as árvores nos mesmos lugares. */
+  salt?: number;
 }
 
 /**
@@ -44,31 +52,35 @@ export function scatterPines(terrain: Terrain, opts: ScatterOptions): TreeSpot[]
   const spots: TreeSpot[] = [];
   const half = terrain.size / 2;
   const cells = Math.floor(terrain.size / CELL);
+  const amount = opts.density ?? 1;
+  const treeline = opts.treeline ?? 34;
+  const salt = (opts.salt ?? 0) * 16;
+  if (amount <= 0) return spots;
   for (let cz = 0; cz < cells; cz++) {
     for (let cx = 0; cx < cells; cx++) {
-      const x = -half + (cx + 0.5 + (cellRandom(cx, cz, 1) - 0.5) * 0.6) * CELL;
-      const z = -half + (cz + 0.5 + (cellRandom(cx, cz, 2) - 0.5) * 0.6) * CELL;
+      const x = -half + (cx + 0.5 + (cellRandom(cx, cz, salt + 1) - 0.5) * 0.6) * CELL;
+      const z = -half + (cz + 0.5 + (cellRandom(cx, cz, salt + 2) - 0.5) * 0.6) * CELL;
       const y = terrain.heightAt(x, z);
       const up = y - opts.seaLevel;
-      if (up < 1.7 || up > 34) continue;
+      if (up < 1.7 || up > treeline) continue;
       if (terrain.slopeAt(x, z) > 27) continue;
       if (opts.waterDepth(x, y - 0.6, z) > 0) continue;
       if (trailAt(x, z) > 0.25) continue;
       if (opts.clearings?.some((c) => Math.hypot(x - c.x, z - c.z) < c.radius)) continue;
 
       // Faixa do litoral: logo acima da praia, até uns 9 m de altura
-      const coast = smoothstep(1.7, 3, up) * (1 - smoothstep(7, 11, up)) * smoothstep(0, 30, z);
-      const density = Math.max(0.75 * coast, 0.14) * (0.3 + 0.7 * groveAt(x, z));
-      if (cellRandom(cx, cz, 3) > density) continue;
+      const coast = opts.coastal === false ? 0 : smoothstep(1.7, 3, up) * (1 - smoothstep(7, 11, up)) * smoothstep(0, 30, z);
+      const density = amount * Math.max(0.75 * coast, 0.14) * (0.3 + 0.7 * groveAt(x, z));
+      if (cellRandom(cx, cz, salt + 3) > density) continue;
 
       // Perto do mar, mais árvores baixas e varridas pelo vento (variação c)
-      const pick = cellRandom(cx, cz, 4) + (up < 4.5 ? 0.25 : 0);
+      const pick = cellRandom(cx, cz, salt + 4) + (opts.coastal !== false && up < 4.5 ? 0.25 : 0);
       spots.push({
         x,
         y,
         z,
-        yaw: cellRandom(cx, cz, 5) * Math.PI * 2,
-        scale: 0.85 + 0.4 * cellRandom(cx, cz, 6),
+        yaw: cellRandom(cx, cz, salt + 5) * Math.PI * 2,
+        scale: 0.85 + 0.4 * cellRandom(cx, cz, salt + 6),
         variant: pick < 0.42 ? 0 : pick < 0.78 ? 1 : 2,
       });
     }
