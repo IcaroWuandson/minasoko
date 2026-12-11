@@ -30,6 +30,11 @@ Minasoko desce das montanhas até o mar:
 - **Litoral e mar** (extremo sul): praias, rochedos, vilas de pescadores, porto. O mar é a saída
   da província e o caminho dos contrabandistas.
 
+O primeiro recorte jogável (`?scene=world`) é um vale do litoral: colinas verdes baixas em volta,
+um lago, uma vila de casas de palha entre o lago e a praia (com armazém, torre de vigia e um portão
+na estrada), e um santuário vermelho com pagode no morro a leste. As montanhas de verdade ficam
+longe: delas só se vê um monte nevado no horizonte.
+
 ## A regra do mundo: a maré
 
 Nas terras baixas e no litoral, a água sobe e desce com a lua. Nessa parte do mapa é a regra mais
