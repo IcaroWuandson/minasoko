@@ -4,6 +4,7 @@ import '@fontsource/yuji-syuku/japanese-400.css';
 import './game-menu.css';
 import type { SettingsStore } from '../core/settings';
 import { keyCommand, PadNavigator, ScreenStack, type NavCommand } from './menu-nav';
+import type { MenuMusic } from './menu-music';
 import type { MenuSound, MenuSounds } from './menu-sounds';
 import { HelpScreen } from './screens/help-screen';
 import { ListScreen } from './screens/list-screen';
@@ -51,6 +52,7 @@ export class GameMenu {
     private readonly settings: SettingsStore,
     map: MapProvider,
     private readonly sounds: MenuSounds | null = null,
+    private readonly music: MenuMusic | null = null,
   ) {
     const settingsScreen = new SettingsScreen(settings);
     const helpScreen = new HelpScreen(settings);
@@ -110,6 +112,7 @@ export class GameMenu {
     this.root.dataset.mode = mode;
     this.root.classList.add('open');
     this.sounds?.play('open');
+    this.music?.start();
     this.render();
   }
 
@@ -119,11 +122,13 @@ export class GameMenu {
     this.stack.top.close?.();
     this.root.classList.remove('open');
     this.sounds?.play('close');
+    this.music?.stop();
   }
 
-  /** Todo frame, com o menu aberto: lê o controle. */
+  /** Todo frame, com o menu aberto: lê o controle e agenda as próximas notas da música. */
   update(frameDt: number): void {
     if (!this.open) return;
+    this.music?.update();
     for (const cmd of this.pad.poll(currentPad(), frameDt)) {
       // Um comando pode fechar o menu; o resto da fila morre com ele
       if (this.open) this.command(cmd);
