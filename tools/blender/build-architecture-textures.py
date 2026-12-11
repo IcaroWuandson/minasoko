@@ -183,6 +183,37 @@ def granite(U, V):
     return col + grain(U.shape, 11, 0.07)
 
 
+def cloth(U, V):
+    """Algodão tingido de índigo: trama fina nos dois sentidos, manchas desbotadas e dobras leves."""
+    col = mix(srgb('#1a2a44'), srgb('#283f60'), smoothstep(-0.5, 0.5, tile(U, V, 3, 3, 3, seed=111)))
+    col = mix(col, srgb('#3f5878'), smoothstep(0.25, 0.7, tile(U, V, 5, 4, 3, seed=113)) * 0.4)   # desbotado de sol
+    weave = 0.5 * np.sin(U * 64 * 2 * np.pi) * np.sin(V * 64 * 2 * np.pi) + 0.5
+    col = col * (0.9 + 0.16 * weave[..., None])
+    fold = tile(U, V, 6, 1, 2, seed=115)                                                          # dobras na vertical
+    col = mix(col, srgb('#131f33'), smoothstep(0.2, 0.6, fold) * 0.35)
+    return col + grain(U.shape, 12, 0.03)
+
+
+def shingle(U, V):
+    """Lascas de cipreste: 10 fiadas finas por repetição, lascas estreitas desencontradas, cinza de tempo."""
+    rows, across = 10, 16
+    row = np.floor(V * rows).astype(int)
+    shifted = U + 0.5 * (row % 2) / across
+    cell = (np.floor(shifted * across).astype(int) % across) + row * across
+    tone = np.random.default_rng(14).random(rows * across)[cell]
+    col = mix(srgb('#55463a'), srgb('#84705a'), tone[..., None])
+    col = mix(col, srgb('#77736a'), smoothstep(0.1, 0.6, tile(U, V, 3, 3, 3, seed=121))[..., None] * 0.55)  # madeira cinza de tempo
+    col = mix(col, srgb('#59664a'), smoothstep(0.4, 0.75, tile(U, V, 4, 5, 3, seed=123))[..., None] * 0.35)  # musgo
+    fibre = tile(U, V, 48, 3, 2, seed=125)
+    col = mix(col, srgb('#3d3229'), smoothstep(0.2, 0.7, fibre)[..., None] * 0.3)
+    course = (V * rows) % 1.0  # 0 = borda de baixo da fiada
+    col = mix(col, srgb('#1f1914'), (1 - smoothstep(0.0, 0.16, course))[..., None] * 0.8)
+    col = mix(col, srgb('#a08c70'), (smoothstep(0.16, 0.24, course) * (1 - smoothstep(0.24, 0.4, course)))[..., None] * 0.3)
+    joint = np.abs(((shifted * across) % 1.0) - 0.5)
+    col = mix(col, srgb('#241d17'), smoothstep(0.44, 0.5, joint)[..., None] * 0.6)
+    return col + grain(U.shape, 13, 0.04)
+
+
 # ---------- painéis (não se repetem) ----------
 def frame(U, V, col, width, colour):
     edge = np.minimum(np.minimum(U, 1 - U), np.minimum(V, 1 - V))
@@ -250,7 +281,7 @@ def main():
     U, V = grid()
     tiling = {S.WOOD: wood, S.DARK: wood_dark, S.PLASTER: plaster, S.EARTH: earth,
               S.THATCH: thatch, S.KAWARA: kawara, S.LACQUER: lacquer, S.STONE: stone,
-              S.BRONZE: bronze, S.BAMBOO: bamboo, S.GRANITE: granite}
+              S.BRONZE: bronze, S.BAMBOO: bamboo, S.GRANITE: granite, S.CLOTH: cloth, S.SHINGLE: shingle}
     sheet = []
     for name, fn in tiling.items():
         px = fn(U, V)
@@ -271,6 +302,8 @@ def main():
 
     # Prévia: 4 colunas, cada textura repetida 2 x 2 (o atlas inteiro no último quadro)
     gap, cols = 6, 4
+    while len(sheet) % cols:
+        sheet.append(np.full((TEX * 2, TEX * 2, 3), 0.1))
     rows = []
     for r in range(len(sheet) // cols):
         cells = []

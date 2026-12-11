@@ -654,13 +654,14 @@ def _scale_figure(material):
     return mb.to_object('scale-figure', material)
 
 
-def finish(buildings, name=None, budget=1500, cols=None, gap=2.0, res=(640, 540), models_dir=None):
+def finish(buildings, name=None, budget=1500, cols=None, gap=2.0, res=(640, 540), models_dir=None, sunk=()):
     """
     Fecha uma construção (ou uma lista de peças que vão no mesmo .glb, cada uma com a sua origem):
       assets-src/<name>.blend · frontend/public/assets/models/<name>.glb · docs/previews/<name>.png
     A prévia tem seis quadros: 3/4 de frente, 3/4 de trás, frente, lado, topo e a colisão (laranja),
     com um boneco de 1,60 m. `budget`: limite de triângulos por peça (avisa se passar).
     `models_dir`: outra pasta para o .glb (a folha de teste do kit não vai para o jogo).
+    `sunk`: nomes das peças que podem descer abaixo do chão (estacas de píer, roda de moinho).
     """
     buildings = list(buildings) if isinstance(buildings, (list, tuple)) else [buildings]
     name = name or buildings[0].name
@@ -745,6 +746,6 @@ def finish(buildings, name=None, budget=1500, cols=None, gap=2.0, res=(640, 540)
                   f'(escritas direto em b.col): use col_box, col_prism ou col_ramp')
         if b.col.triangles > 160:
             print(f'{tag} AVISO peca={b.name} colisao pesada: {b.col.triangles} triangulos (ideal ate 150)')
-        if lo_b.y < -0.01:
+        if lo_b.y < -0.01 and b.name not in sunk:
             print(f'{tag} AVISO peca={b.name} tem geometria abaixo do chao (y={lo_b.y:.2f})')
     print(f'{tag}_OK pecas={len(buildings)} glb={size / 1024:.0f} KB previa=docs/previews/{name}.png')
