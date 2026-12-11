@@ -6,6 +6,7 @@ import {
   TREE_SPECIES_IDS,
   TREE_VARIANTS,
   bambooAt,
+  MINASOKO_TREES,
   scatterTrees,
   type TreeSpeciesId,
   type TreeSpot,
@@ -93,6 +94,7 @@ describe('mata do recorte de mundo', () => {
       seaLevel: SEA_LEVEL,
       waterDepth: (x, y, z) => worldWaterDepth(ground.terrain, x, y, z),
       clearings: worldClearings(ground.spawn),
+      ...MINASOKO_TREES,
     });
     expect(again).toEqual(ground.trees);
     const range: Record<TreeSpeciesId, [number, number]> = { pine: [40, 160], cedar: [160, 400], maple: [15, 50], bamboo: [150, 330] };

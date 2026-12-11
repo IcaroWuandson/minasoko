@@ -6,6 +6,14 @@ export interface DistantBackdropOptions {
   haze: THREE.ColorRepresentation;
   /** Direção para onde o sol está (do chão para o céu). */
   sunDir: THREE.Vector3;
+  /** Cores do chão distante e das duas fileiras de colinas (a de perto e a de longe). */
+  ground?: string;
+  near?: string;
+  far?: string;
+  /** Fecha o horizonte também ao sul. Sem isto, o sul é mar aberto. */
+  closed?: boolean;
+  /** O monte ao longe: onde fica, o tamanho e as cores da encosta e do cume. `null` = nenhum. */
+  mount?: { x: number; z: number; radius: number; height: number; rock?: string; cap?: string } | null;
 }
 
 /**
@@ -23,12 +31,14 @@ export class DistantBackdrop {
     const sun = opts.sunDir.clone().normalize();
     const material = this.material;
 
+    const closed = opts.closed ?? false;
+    const mount = opts.mount === undefined ? { x: -260, z: -980, radius: 520, height: 540 } : opts.mount;
     this.object.add(
-      new THREE.Mesh(farGround({ inner: 110, outer: 360, y: 13, color: '#56764c', haze }), material),
-      new THREE.Mesh(hillRing({ radius: 330, height: 44, seed: 11, color: '#55764f', fade: 0.4, haze, sun }), material),
-      new THREE.Mesh(hillRing({ radius: 560, height: 62, seed: 23, color: '#5f7888', fade: 0.66, haze, sun }), material),
-      new THREE.Mesh(snowMount({ x: -260, z: -980, radius: 520, height: 540, haze, sun }), material),
+      new THREE.Mesh(farGround({ inner: 110, outer: 360, y: 13, color: opts.ground ?? '#56764c', haze, closed }), material),
+      new THREE.Mesh(hillRing({ radius: 330, height: 44, seed: 11, color: opts.near ?? '#55764f', fade: 0.4, haze, sun, closed }), material),
+      new THREE.Mesh(hillRing({ radius: 560, height: 62, seed: 23, color: opts.far ?? '#5f7888', fade: 0.66, haze, sun, closed }), material),
     );
+    if (mount) this.object.add(new THREE.Mesh(snowMount({ ...mount, haze, sun }), material));
     this.object.name = 'distant-backdrop';
     for (const mesh of this.object.children) mesh.frustumCulled = false;
   }
@@ -38,10 +48,11 @@ export class DistantBackdrop {
  * Chão distante: um leque plano entre a borda do mapa e a primeira fileira de colinas. Sem ele,
  * de um ponto alto se veria o mar por cima do barranco da borda. Não existe ao sul.
  */
-function farGround(o: { inner: number; outer: number; y: number; color: string; haze: THREE.Color }): THREE.BufferGeometry {
+function farGround(o: { inner: number; outer: number; y: number; color: string; haze: THREE.Color; closed: boolean }): THREE.BufferGeometry {
   const segments = 48;
-  const from = Math.PI * 0.86; // de oeste-sudoeste, pelo norte, até leste-sudeste
-  const to = Math.PI * 2.14;
+  // De oeste-sudoeste, pelo norte, até leste-sudeste; num mapa fechado, a volta toda
+  const from = o.closed ? 0 : Math.PI * 0.86;
+  const to = o.closed ? Math.PI * 2 : Math.PI * 2.14;
   const near = new THREE.Color(o.color).lerp(o.haze, 0.3);
   const far = new THREE.Color(o.color).lerp(o.haze, 0.62);
   const positions: number[] = [];
@@ -69,6 +80,7 @@ interface RingOptions {
   fade: number;
   haze: THREE.Color;
   sun: THREE.Vector3;
+  closed: boolean;
 }
 
 /** Uma fileira de colinas em arco, com o alto recortado por Perlin noise. */
@@ -84,7 +96,7 @@ function hillRing(o: RingOptions): THREE.BufferGeometry {
   const crest = (a: number): number => {
     // Some para o sul (mar aberto): a = 0 é o leste, pi/2 é o sul
     const south = Math.sin(a);
-    const open = 1 - smoothstep(0.15, 0.75, south);
+    const open = o.closed ? 1 : 1 - smoothstep(0.15, 0.75, south);
     const ridge = 0.55 + 0.45 * noise.fbm2(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, 4);
     return o.height * open * Math.max(0.12, ridge);
   };
@@ -129,6 +141,8 @@ interface MountOptions {
   z: number;
   radius: number;
   height: number;
+  rock?: string;
+  cap?: string;
   haze: THREE.Color;
   sun: THREE.Vector3;
 }
@@ -138,8 +152,8 @@ function snowMount(o: MountOptions): THREE.BufferGeometry {
   const noise = new Perlin(404);
   const around = 28;
   const rings = 9;
-  const rock = new THREE.Color('#6f7f95');
-  const snow = new THREE.Color('#f4f7fa');
+  const rock = new THREE.Color(o.rock ?? '#6f7f95');
+  const snow = new THREE.Color(o.cap ?? '#f4f7fa');
   const positions: number[] = [];
   const index: number[] = [];
 

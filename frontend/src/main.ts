@@ -7,7 +7,7 @@ import { Audio } from './core/audio';
 import { Debug } from './core/debug';
 import { GameState } from './core/game-state';
 import { GameSounds } from './core/game-sounds';
-import { GAME_SCORE, GenerativeMusic, MENU_SCORE } from './core/generative-music';
+import { GAME_SCORE, GenerativeMusic, MENU_SCORE, STORY_SCORE } from './core/generative-music';
 import { SettingsStore, browserStorage, createDefaults, type Settings } from './core/settings';
 import { PlayerController } from './player/player-controller';
 import { CameraRig } from './player/camera-rig';
@@ -28,6 +28,11 @@ import { MenuSounds } from './ui/menu-sounds';
 import { applyTheme } from './ui/theme';
 import { text } from './ui/strings';
 import { buildMapData, type MapData } from './world/map-data';
+import { GateWatch, gateArrival, gateSiteOf } from './world/gates';
+import { HOME_MAP, MAPS, getMap, type Gate } from './world/maps';
+import { Veil, wait } from './ui/veil';
+import { INTRO } from './story/intro-script';
+import { ScrollCutscene } from './story/scroll-cutscene';
 import { groveAt, trailAt } from './world/ground-cover';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
 
@@ -73,9 +78,10 @@ async function main(): Promise<void> {
   scene.add(physics.debugLines);
 
   // Mundo e jogador
-  const level: Level =
+  // O mundo aberto é um mapa de world/maps; ?map= escolhe qual (sem ele, o inicial)
+  let level: Level =
     sceneName === 'world'
-      ? await WorldLevel.load(physics, scene, assets)
+      ? await WorldLevel.load(getMap(params.get('map')), physics, scene, assets)
       : sceneName === 'art'
         ? new ArtTestLevel(physics, scene)
         : sceneName === 'viewer'
@@ -91,10 +97,11 @@ async function main(): Promise<void> {
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
   const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
-  // Tela de início: a cena do acampamento só existe no mundo aberto
-  const title =
-    level instanceof WorldLevel
-      ? await TitleScene.create(
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Tela de início: a cena do acampamento só existe no mapa inicial do mundo aberto
+  const createTitle = async (): Promise<TitleScene | null> =>
+    level instanceof WorldLevel && level.def.id === HOME_MAP
+      ? TitleScene.create(
           {
             scene,
             camera,
@@ -105,24 +112,36 @@ async function main(): Promise<void> {
             ui: uiRoot,
             gameFov: () => settings.value.camera.fov,
             sounds,
-            reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            reducedMotion,
           },
           physics,
           assets,
         )
       : null;
+  let title = await createTitle();
   const soundTracker = new PlayerSoundTracker();
-  const music = new GenerativeMusic(audio.context, audio.channelInput('music'), GAME_SCORE);
+  // Cada mapa tem a sua música, o seu vento e os seus portões
+  const mapOf = (): WorldLevel | null => (level instanceof WorldLevel ? level : null);
+  let score = mapOf()?.def.score ?? GAME_SCORE;
+  let music = new GenerativeMusic(audio.context, audio.channelInput('music'), score);
+  let gates = mapOf() ? new GateWatch(mapOf()!.def) : null;
 
   // Configurações do jogador: valem agora e a cada mudança no menu
-  const fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
-  const fogDensity = scene.fog instanceof THREE.FogExp2 ? scene.fog.density : 0;
   type ShadowLight = THREE.Light & { shadow: THREE.LightShadow };
-  const shadowLights: { light: ShadowLight; size: number }[] = [];
-  scene.traverse((o) => {
-    const light = o as ShadowLight;
-    if (light.isLight && light.castShadow && light.shadow) shadowLights.push({ light, size: light.shadow.mapSize.x });
-  });
+  let fogBase: { near: number; far: number } | null = null;
+  let fogDensity = 0;
+  let shadowLights: { light: ShadowLight; size: number }[] = [];
+  // A névoa e as luzes são do mapa: lidas de novo a cada mapa que entra
+  const readWorld = (): void => {
+    fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
+    fogDensity = scene.fog instanceof THREE.FogExp2 ? scene.fog.density : 0;
+    shadowLights = [];
+    scene.traverse((o) => {
+      const light = o as ShadowLight;
+      if (light.isLight && light.castShadow && light.shadow) shadowLights.push({ light, size: light.shadow.mapSize.x });
+    });
+  };
+  readWorld();
   const applySettings = (s: Readonly<Settings>): void => {
     renderer.setPixelRatio(s.graphics.resolution);
     for (const { light, size } of shadowLights) {
@@ -157,27 +176,33 @@ async function main(): Promise<void> {
   const hud = new Hud(uiRoot);
   // O mapa é amostrado do terreno na primeira vez que o jogador abre; só o mundo aberto tem
   let mapData: MapData | null = null;
+  const menuSounds = new MenuSounds(audio.context, audio.channelInput('sfx'));
   const menu = new GameMenu(
     uiRoot,
     {
-      // Do acampamento, o jogo só começa quando a Nagi termina de levantar e a câmera chega
+      // Do acampamento: primeiro a abertura em pergaminho; depois a Nagi se levanta, a câmera
+      // chega e só então o jogo começa
       play: () => {
         if (!title?.showing) return void game.set('playing');
-        menu.hide();
-        title.begin(() => game.set('playing'));
+        if (!game.set('story')) return;
+        void intro.play().then(() => {
+          if (title?.showing) title.begin(() => game.set('playing'));
+          else game.set('playing');
+        });
       },
       resume: () => game.set('playing'),
-      toTitle: () => game.set('title'),
+      toTitle: () => void toTitle(),
     },
     settings,
     {
       data: () => {
         if (!mapData && level instanceof WorldLevel) {
-          const { terrain } = level;
+          const world = level;
+          const { terrain } = world;
           mapData = buildMapData({
             size: terrain.size,
             heightAt: (x, z) => terrain.heightAt(x, z),
-            waterAt: (x, z) => level.waterDepthAt(x, terrain.heightAt(x, z), z) > 0.05,
+            waterAt: (x, z) => world.waterDepthAt(x, terrain.heightAt(x, z), z) > 0.05,
             trailAt,
             groveAt,
           });
@@ -186,17 +211,34 @@ async function main(): Promise<void> {
       },
       player: () => ({ x: player.object.position.x, z: player.object.position.z, facing: player.visualFacing }),
     },
-    new MenuSounds(audio.context, audio.channelInput('sfx')),
+    menuSounds,
     new GenerativeMusic(audio.context, audio.channelInput('music'), MENU_SCORE),
   );
+  // Abertura: o pergaminho que conta a história, com a música dela
+  const intro = new ScrollCutscene(uiRoot, { panels: INTRO, text: text.story, reducedMotion, sounds: menuSounds });
+  const storyMusic = new GenerativeMusic(audio.context, audio.channelInput('music'), STORY_SCORE);
   let openMap = false; // a tecla do mapa pausa já abrindo o mapa
   const enterMode = (): void => {
+    // Na viagem ninguém joga nem vê menu: o véu cobre tudo, e o mouse continua preso
+    if (game.mode === 'travel') {
+      input.setEnabled(false);
+      hud.setVisible(false);
+      debug.setSuppressed(true);
+      return;
+    }
+    // Na abertura o acampamento continua lá atrás (fogueira e vento), mas o menu sai e a música muda
+    if (game.mode === 'story') {
+      menu.hide();
+      storyMusic.start();
+      return;
+    }
+    storyMusic.stop();
     const playing = game.playing;
     input.setEnabled(playing);
     hud.setVisible(playing);
     const onTitle = game.mode === 'title';
     // O vento de fundo sopra durante o jogo e, mais fraco, no acampamento da tela de início
-    sounds.setWind(playing || (onTitle && !!title), onTitle ? 0.15 : 0.5);
+    sounds.setWind(playing || (onTitle && !!title), onTitle ? 0.15 : (mapOf()?.def.wind ?? 0.5));
     sounds.setFire(onTitle && !!title);
     if (onTitle) title?.enter();
     // Música do jogo: entra ao jogar e dá lugar à do menu na pausa e no título
@@ -303,6 +345,91 @@ async function main(): Promise<void> {
     .onChange((v: string) => (location.search = v === 'world' ? '' : `?scene=${v}`));
   level.addDebug?.(debug.gui);
 
+  // Troca de mapa com o jogo rodando: o mapa atual sai inteiro do mundo e o outro entra no lugar.
+  // `gateId`: o portão por onde a Nagi chega; sem ele, ela nasce no ponto de partida do mapa.
+  let swapping = false;
+  const loadMap = async (id: string, gateId?: string): Promise<void> => {
+    if (swapping || !(level instanceof WorldLevel)) return;
+    swapping = true;
+    try {
+      title?.dispose();
+      title = null;
+      level.dispose();
+      const def = getMap(id);
+      const next = await WorldLevel.load(def, physics, scene, assets);
+      level = next;
+      scene.add(next.root);
+
+      const gate = def.gates.find((g) => g.id === gateId);
+      if (gate) {
+        const arrival = gateArrival(gateSiteOf(def, gate));
+        player.teleport(new THREE.Vector3(arrival.x, next.terrain.heightAt(arrival.x, arrival.z) + 0.05, arrival.z));
+        player.face(arrival.facing);
+        // A câmera chega atrás dela, olhando para dentro do mapa
+        cam.yaw = arrival.facing + Math.PI;
+        cam.pitch = 0.22;
+      } else {
+        player.teleport(next.spawn);
+      }
+      waterGuard.setLevel({ spawn: player.feet.clone(), waterDepthAt: (x, y, z) => next.waterDepthAt(x, y, z) });
+      gates = new GateWatch(def);
+      soundTracker.reset();
+      mapData = null;
+
+      const wanted = def.score ?? GAME_SCORE;
+      if (wanted !== score) {
+        music.stop();
+        score = wanted;
+        music = new GenerativeMusic(audio.context, audio.channelInput('music'), score);
+      }
+      title = await createTitle();
+      readWorld();
+      applySettings(settings.value);
+      next.addDebug(debug.gui);
+    } finally {
+      swapping = false;
+    }
+  };
+
+  // Viagem por um portão: a tela escurece com o nome da província de chegada, o mapa troca e o
+  // jogo volta com a Nagi do outro lado
+  const veil = new Veil(uiRoot, reducedMotion);
+  const travel = async (to: Gate['to']): Promise<void> => {
+    const target = MAPS[to.map];
+    if (!target || !game.set('travel')) return;
+    const hadPointer = input.pointerLocked;
+    try {
+      await veil.cover({ kanji: target.kanji, name: target.name, note: text.travel[target.element] });
+      // O nome fica na tela tempo de ser lido, mesmo que o mapa carregue num instante
+      await Promise.all([loadMap(to.map, to.gate), wait(reducedMotion ? 600 : 1500)]);
+    } catch (err) {
+      console.error(`A viagem para ${target.name} falhou`, err);
+    } finally {
+      game.set('playing');
+      void veil.reveal();
+      // Esc no meio da viagem soltou o mouse sem pausar: a pausa entra agora
+      if (hadPointer && !input.pointerLocked) pause();
+    }
+  };
+  // Voltar ao menu principal: a tela de início fica no mapa inicial, então de outro mapa viaja-se até lá
+  const toTitle = async (): Promise<void> => {
+    if (mapOf() && mapOf()!.def.id !== HOME_MAP) {
+      await veil.cover();
+      await loadMap(HOME_MAP);
+      game.set('title');
+      void veil.reveal();
+    } else {
+      game.set('title');
+    }
+  };
+  if (mapOf()) {
+    const names = Object.fromEntries(Object.values(MAPS).map((m) => [m.name, m.id]));
+    debug.gui
+      .add({ map: mapOf()!.def.id }, 'map', names)
+      .name('Mapa')
+      .onChange((id: string) => void loadMap(id));
+  }
+
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -316,7 +443,8 @@ async function main(): Promise<void> {
   const loop = new Loop(
     PHYSICS_STEP,
     (dt) => {
-      if (game.mode === 'paused') return;
+      // Na troca de mapa não há chão: a física espera
+      if (game.mode === 'paused' || swapping) return;
       if (input.consume('debug')) physics.debugEnabled = debug.toggle();
       player.fixedUpdate(dt, input, cam.yaw);
       physics.step(dt);
@@ -324,6 +452,11 @@ async function main(): Promise<void> {
       waterGuard.fixedUpdate();
       level.sync();
       if (player.object.position.y < -30) player.teleport(level.spawn);
+      // Atravessou um portão: viaja para o mapa do outro lado
+      if (game.playing) {
+        const gate = gates?.update(player.feet.x, player.feet.z);
+        if (gate) void travel(gate.to);
+      }
       // Sons da Nagi: o rastreador acompanha sempre, mas só se ouve durante o jogo
       const feet = player.feet;
       const heard = soundTracker.update(dt, player, level.waterDepthAt?.(feet.x, feet.y, feet.z) ?? 0);
@@ -339,12 +472,14 @@ async function main(): Promise<void> {
         if (title) {
           title.fire.update(time);
           // Por cima da câmera do jogo: o plano do título, ou o caminho dele até ela
-          title.update(frameDt, time, menu.visible && !menu.atRoot);
+          // Com o menu numa tela de dentro, ou na abertura, a câmera não sai a passear
+          title.update(frameDt, time, (menu.visible && !menu.atRoot) || game.mode === 'story');
           menu.setTouring(title.touring);
         }
         level.update(frameDt, time, camera);
         sounds.update(frameDt);
         music.update();
+        storyMusic.update();
       }
       physics.updateDebug();
       renderer.render(scene, camera);
@@ -371,7 +506,7 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds, music, title } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds, music, title, loadMap, travel, toTitle } });
 
   // Tudo pronto e a cena já rodando: a abertura esmaece e o menu entra
   if (boot) {

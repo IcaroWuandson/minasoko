@@ -7,7 +7,7 @@ import { applyWind } from '../render/wind';
 import { cover, groveAt, trailAt } from './ground-cover';
 import type { Terrain } from './terrain';
 import { HILL, lakeDistance } from './terrain-shape';
-import { SITES, distanceToSite } from './village-layout';
+import { SITES, distanceToSite, type Site } from './village-layout';
 
 /**
  * Espécies de árvore. Cada uma é um .glb com três variações (`<espécie>_a`, `_b`, `_c`), gerado por
@@ -54,6 +54,30 @@ export interface ScatterOptions {
   waterDepth: (x: number, y: number, z: number) => number;
   /** Clareiras: nada nasce a menos de `radius` destes pontos. */
   clearings?: { x: number; z: number; radius: number }[];
+  /** Multiplica a quantidade de árvores (1 = a de Minasoko; 0 = nenhuma). */
+  density?: number;
+  /** Bosque denso de pinheiros logo atrás da praia (padrão: sim). Mapas sem mar não têm. */
+  coastal?: boolean;
+  /** Altura acima do nível de referência até onde nasce árvore (m). */
+  treeline?: number;
+  /** Muda o sorteio: dois mapas com o mesmo relevo não teriam as árvores nos mesmos lugares. */
+  salt?: number;
+  /** Espécies que nascem no mapa (padrão: só o pinheiro). */
+  species?: readonly TreeSpeciesId[];
+  /** A geografia que os habitats consultam. Sem ela, não há casas, lago, morro sagrado nem bambuzal. */
+  local?: LocalGeography;
+}
+
+/** O que os habitats sabem do mapa além do relevo. */
+export interface LocalGeography {
+  /** Terrenos das construções: o bordo nasce perto deles. */
+  sites: readonly Site[];
+  /** Margem do lago, em raios (1 = beira d'água). */
+  lake: (x: number, z: number) => number;
+  /** Morro sagrado: os cedros velhos o cercam. */
+  hill: { x: number; z: number; radius: number };
+  /** Quanto o ponto está dentro de um bambuzal (0 = fora). */
+  bamboo: (x: number, z: number) => number;
 }
 
 /**
@@ -76,6 +100,12 @@ export function bambooAt(x: number, z: number): number {
   return Math.max(0, inside);
 }
 
+/** A mata de Minasoko: as quatro espécies, com as casas, o lago, o morro do santuário e os bambuzais. */
+export const MINASOKO_TREES: Pick<ScatterOptions, 'species' | 'local'> = {
+  species: ['pine', 'cedar', 'maple', 'bamboo'],
+  local: { sites: SITES, lake: lakeDistance, hill: HILL, bamboo: bambooAt },
+};
+
 /** O que o sorteio sabe de um lugar. */
 interface Place {
   x: number;
@@ -91,6 +121,12 @@ interface Place {
   lake: number;
   /** Distância ao alto do morro do santuário, em raios do morro. */
   hill: number;
+  /** O mapa tem cedros? */
+  cedar: boolean;
+  /** Tem bosque de litoral neste mapa? */
+  coastal: boolean;
+  /** Altura até onde nasce árvore (m acima do nível de referência). */
+  treeline: number;
 }
 
 interface Habitat {
@@ -144,7 +180,7 @@ const HABITATS: Record<TreeSpeciesId, Habitat> = {
     slope: 36,
     scale: [0.85, 1.2],
     density: (p) => {
-      if (p.up < 5 || p.bamboo > 0) return 0;
+      if (p.up < 5 || p.up > p.treeline || p.bamboo > 0) return 0;
       const hills = smoothstep(11, 15, p.up) * (0.2 + 0.6 * p.grove);
       const sacred = 0.6 * smoothstep(0.95, 0.75, p.hill);
       return Math.max(hills, sacred);
@@ -159,15 +195,16 @@ const HABITATS: Record<TreeSpeciesId, Habitat> = {
     slope: 27,
     scale: [0.85, 1.25],
     density: (p) => {
-      if (p.up < 1.7 || p.up > 34 || p.bamboo > 0) return 0;
+      if (p.up < 1.7 || p.up > p.treeline || p.bamboo > 0) return 0;
       // Faixa do litoral: logo acima da praia, até uns 9 m de altura
-      const coast = smoothstep(1.7, 3, p.up) * (1 - smoothstep(7, 11, p.up)) * smoothstep(0, 30, p.z);
-      const loose = 0.14 - 0.1 * Math.max(smoothstep(11, 15, p.up), smoothstep(1.0, 0.8, p.hill));
+      const coast = p.coastal ? smoothstep(1.7, 3, p.up) * (1 - smoothstep(7, 11, p.up)) * smoothstep(0, 30, p.z) : 0;
+      // Onde há cedro, as colinas e o morro sagrado são dele
+      const loose = 0.14 - (p.cedar ? 0.1 * Math.max(smoothstep(11, 15, p.up), smoothstep(1.0, 0.8, p.hill)) : 0);
       return Math.max(0.75 * coast, loose) * (0.3 + 0.7 * p.grove);
     },
     // Perto do mar, mais árvores baixas e varridas pelo vento (variação c)
     variant: (r, p) => {
-      const pick = r + (p.up < 4.5 ? 0.25 : 0);
+      const pick = r + (p.coastal && p.up < 4.5 ? 0.25 : 0);
       return pick < 0.42 ? 0 : pick < 0.78 ? 1 : 2;
     },
   },
@@ -184,9 +221,13 @@ const SALT: Record<TreeSpeciesId, number> = { pine: 0, cedar: 10, maple: 20, bam
 export function scatterTrees(terrain: Terrain, opts: ScatterOptions): TreeSpot[] {
   const spots: TreeSpot[] = [];
   const half = terrain.size / 2;
-  for (const species of Object.keys(HABITATS) as TreeSpeciesId[]) {
+  const amount = opts.density ?? 1;
+  if (amount <= 0) return spots;
+  const wanted = opts.species ?? ['pine'];
+  const local = opts.local;
+  for (const species of (Object.keys(HABITATS) as TreeSpeciesId[]).filter((s) => wanted.includes(s))) {
     const habitat = HABITATS[species];
-    const salt = SALT[species];
+    const salt = (opts.salt ?? 0) * 16 + SALT[species];
     const cells = Math.floor(terrain.size / habitat.cell);
     for (let cz = 0; cz < cells; cz++) {
       for (let cx = 0; cx < cells; cx++) {
@@ -203,12 +244,15 @@ export function scatterTrees(terrain: Terrain, opts: ScatterOptions): TreeSpot[]
           z,
           up: y - opts.seaLevel,
           grove: groveAt(x, z),
-          site: Math.min(...SITES.map((s) => distanceToSite(s, x, z))),
-          bamboo: bambooAt(x, z),
-          lake: lakeDistance(x, z),
-          hill: Math.hypot(x - HILL.x, z - HILL.z) / HILL.radius,
+          site: local ? Math.min(...local.sites.map((s) => distanceToSite(s, x, z))) : Infinity,
+          bamboo: local ? local.bamboo(x, z) : 0,
+          lake: local ? local.lake(x, z) : Infinity,
+          hill: local ? Math.hypot(x - local.hill.x, z - local.hill.z) / local.hill.radius : Infinity,
+          cedar: wanted.includes('cedar'),
+          coastal: opts.coastal !== false,
+          treeline: opts.treeline ?? 34,
         };
-        if (cellRandom(cx, cz, salt + 3) > habitat.density(place)) continue;
+        if (cellRandom(cx, cz, salt + 3) > amount * habitat.density(place)) continue;
         if (spots.some((o) => Math.hypot(o.x - x, o.z - z) < habitat.room + HABITATS[o.species].room)) continue;
 
         const [small, large] = habitat.scale;

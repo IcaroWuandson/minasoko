@@ -1,0 +1,21 @@
+/* Véu de viagem: cobre a tela enquanto um mapa sai e outro entra, com o nome de onde se chega */
+.veil {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px;
+  background: rgb(13 10 16); color: var(--paper); opacity: 0; pointer-events: none;
+  transition: opacity 0.55s ease;
+  font-family: "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+}
+.veil.covering { opacity: 1; pointer-events: auto; }
+.veil-kanji { font-size: clamp(56px, 9vw, 120px); line-height: 1; letter-spacing: 0.12em; margin-right: -0.12em; }
+.veil-name {
+  padding: 2px 26px 12px; font-size: clamp(22px, 2.8vw, 38px); letter-spacing: 0.22em; margin-right: -0.22em;
+  background: var(--stroke-light-img) center bottom / 100% 7px no-repeat;
+}
+.veil-note { font-size: clamp(13px, 1.3vw, 17px); letter-spacing: 0.14em; opacity: 0.7; }
+.veil-kanji, .veil-name, .veil-note { opacity: 0; transform: translateY(6px); transition: opacity 0.6s ease 0.25s, transform 0.6s ease 0.25s; }
+.veil.covering.labeled .veil-kanji, .veil.covering.labeled .veil-name { opacity: 1; transform: none; }
+.veil.covering.labeled .veil-note { opacity: 0.7; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .veil { transition-duration: 0.15s; }
+  .veil-kanji, .veil-name, .veil-note { transition: none; transform: none; }
+}

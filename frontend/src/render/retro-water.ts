@@ -25,6 +25,8 @@ export interface RetroWaterOptions {
   /** Largura (m de profundidade) da espuma na margem, e quão branca ela é (0 a 1). */
   foam?: number;
   foamStrength?: number;
+  /** Cor da espuma. Na lava, é a crosta escura da margem. */
+  foamColor?: THREE.ColorRepresentation;
   /** Mar: estende a água para além do terreno até esta distância (m). */
   horizon?: number;
   seed?: number;
@@ -58,7 +60,7 @@ export class RetroWater {
       uShallow: { value: new THREE.Color(opts.shallow) },
       uDeep: { value: new THREE.Color(opts.deep) },
       uSky: { value: new THREE.Color(opts.sky) },
-      uFoamColor: { value: new THREE.Color('#e9eef0') },
+      uFoamColor: { value: new THREE.Color(opts.foamColor ?? '#e9eef0') },
       uDeepAt: { value: opts.deepAt ?? 3 },
       uWaveHeight: { value: opts.waveHeight ?? 0.1 },
       uWaveScale: { value: 1 / (opts.waveLength ?? 18) },
@@ -137,6 +139,11 @@ export class RetroWater {
     this.mesh.name = 'water';
     this.mesh.renderOrder = 1;
     this.mesh.frustumCulled = false;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
   }
 
   update(time: number): void {

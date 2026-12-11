@@ -11,9 +11,15 @@ export class DeepWaterGuard {
   private readonly safeSpot = new THREE.Vector3();
 
   constructor(
-    private readonly level: Pick<Level, 'spawn' | 'waterDepthAt'>,
+    private level: Pick<Level, 'spawn' | 'waterDepthAt'>,
     private readonly player: PlayerController,
   ) {
+    this.safeSpot.copy(level.spawn);
+  }
+
+  /** O mundo mudou (outro mapa): o lugar seguro volta a ser o ponto de partida do novo. */
+  setLevel(level: Pick<Level, 'spawn' | 'waterDepthAt'>): void {
+    this.level = level;
     this.safeSpot.copy(level.spawn);
   }
 

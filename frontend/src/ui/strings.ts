@@ -19,6 +19,22 @@ export const text = {
     nagi: 'Acordando a Nagi…',
   },
 
+  /** Abertura: o pergaminho que conta a história ao clicar em Jogar. */
+  story: {
+    label: 'Abertura',
+    next: 'Continuar',
+    skip: 'Pular',
+    hint: 'Enter ou clique: continuar · Esc: pular',
+    numerals: ['一', '二', '三', '四', '五', '六', '七', '八', '九'],
+  },
+
+  /** Véu de viagem: o que aparece debaixo do nome da província de chegada. */
+  travel: {
+    water: 'Província da água',
+    earth: 'Província da terra',
+    fire: 'Província do fogo',
+  },
+
   pause: {
     title: 'Pausa',
     kanji: '小休止',

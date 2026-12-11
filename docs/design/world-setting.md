@@ -17,6 +17,10 @@ Quem perdeu a casa subiu para as terras altas, e a terra boa ficou disputada. O 
 seu castelo no morro e cobra o **imposto da terra seca**: quem quer chão firme paga, e quem não
 pode pagar vive sobre palafitas na zona alagada.
 
+Minasoko é a foz de um rio que atravessa outras duas províncias, Iwane (terra) e Homura (fogo). O
+selo adoeceu as três; ver [provinces.md](provinces.md) (proposta) e o roteiro da abertura em
+[intro-script.md](intro-script.md).
+
 ## Geografia
 
 Minasoko desce das montanhas até o mar:
