@@ -723,7 +723,7 @@ def finish(buildings, name=None, budget=1500, cols=None, gap=2.0, res=(640, 540)
     png = os.path.join(ROOT, 'docs', 'previews', f'{name}.png')
     os.makedirs(os.path.dirname(png), exist_ok=True)
     # Um render de cada vez na máquina, mesmo com vários Blenders rodando em paralelo
-    with open(os.path.join(tempfile.gettempdir(), 'gameia-blender-render.lock'), 'w') as lock:
+    with open(os.path.join(tempfile.gettempdir(), 'minasoko-blender-render.lock'), 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         preview.render_grid(png, tiles, cols=3, res=res)
     export.save_blend(os.path.join(ROOT, 'assets-src', f'{name}.blend'))
