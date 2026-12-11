@@ -1,5 +1,6 @@
 import { Perlin } from '../core/noise';
-import { SITES, distanceToSite, fromSite, type Site } from './village-layout';
+import { levelSites } from './site-leveling';
+import { SITES } from './village-layout';
 
 /**
  * Forma do recorte de mundo: uma função pura (x, z) → altura, feita de camadas de Perlin noise.
@@ -19,45 +20,17 @@ export const HILL = { x: 52, z: -20, radius: 40, height: 8.5 };
 
 const land = new Perlin(2026);
 
-/** Altura do chão em (x, z), já com os terrenos das construções nivelados. */
-export function terrainHeight(x: number, z: number): number {
-  const natural = naturalHeight(x, z);
-  // Cada terreno puxa o chão para a própria altura; onde dois se encostam, o mais próximo manda
-  // (peso que vai a infinito dentro do terreno), então o chão nivelado fica plano de verdade
-  let strongest = 0;
-  let total = 0;
-  let sum = 0;
-  for (const site of SITES) {
-    const d = distanceToSite(site, x, z);
-    if (d >= site.blend) continue;
-    if (d === 0) return siteHeight(site);
-    const w = smoothstep(site.blend, 0, d);
-    const pull = w / (1 - w);
-    strongest = Math.max(strongest, w);
-    total += pull;
-    sum += pull * siteHeight(site);
-  }
-  if (total === 0) return natural;
-  // A margem do lago manda: nenhum terreno rebaixa a borda da bacia (o lago vazaria para o vale)
-  const keep = smoothstep(1.15, 1.5, lakeDistance(x, z));
-  return lerp(natural, sum / total, strongest * keep);
-}
+// A margem do lago manda: nenhum terreno rebaixa a borda da bacia (o lago vazaria para o vale)
+const leveled = levelSites(naturalHeight, SITES, (x, z) => smoothstep(1.15, 1.5, lakeDistance(x, z)));
 
-const siteHeights = new Map<Site, number>();
+/** Altura do chão em (x, z), já com os terrenos das construções nivelados. */
+export const terrainHeight = leveled.heightAt;
 
 /**
  * Altura do chão nivelado de um terreno: a média do relevo natural no centro e nos quatro cantos,
  * para cortar de um lado mais ou menos o que aterra do outro.
  */
-export function siteHeight(site: Site): number {
-  let h = siteHeights.get(site);
-  if (h === undefined) {
-    const corners = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => fromSite(site, sx * site.halfX, sz * site.halfZ));
-    h = corners.reduce((sum, p) => sum + naturalHeight(p.x, p.z), 0) / corners.length;
-    siteHeights.set(site, h);
-  }
-  return h;
-}
+export const siteHeight = leveled.siteHeight;
 
 /** O relevo sem as construções. */
 function naturalHeight(x: number, z: number): number {

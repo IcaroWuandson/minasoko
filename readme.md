@@ -44,6 +44,7 @@ Cenas (também no seletor "Cena" do painel de debug, tecla `` ` ``):
 | Endereço | Cena |
 |---|---|
 | http://localhost:5173 | o jogo: abertura, tela de início no acampamento à beira do lago e o recorte de mundo (vale entre colinas com lago, vila, santuário no morro, praia, mar e bosque de pinheiros). `?notitle` pula a abertura e a tela de início |
+| http://localhost:5173/?notitle&map=iwane | abre direto num mapa: `minasoko` (água), `iwane` (terra) ou `homura` (fogo). No jogo, passa-se de um para outro pelos portões (torii) na borda |
 | http://localhost:5173/?scene=test | fase de movimento |
 | http://localhost:5173/?scene=viewer&model=nagi | visualizador de modelos: o modelo gira num pedestal, com a luz do jogo (`model=tree-pine` mostra os pinheiros). Construções (`model=house-minka`, `storehouse-kura`, `watchtower`, `gate-wall`, `shrine-hall`, `pagoda`) ficam paradas, com a colisão ligada: dá para subir nelas |
 | http://localhost:5173/?scene=art | cena da direção de arte antiga (toon); sai quando os modelos novos forem aprovados |

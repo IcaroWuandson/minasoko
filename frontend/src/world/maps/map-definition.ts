@@ -1,5 +1,9 @@
 import type * as THREE from 'three';
+import type { Score } from '../../core/generative-music';
+import type { DistantBackdropOptions } from '../../render/distant-backdrop';
 import type { RetroWaterOptions } from '../../render/retro-water';
+import type { ScatterOptions } from '../forest';
+import type { GroundLook } from '../terrain-mesh';
 import type { HeightFn } from '../terrain';
 import type { Site } from '../village-layout';
 
@@ -34,6 +38,10 @@ export interface WaterBody {
   look: Omit<RetroWaterOptions, 'level' | 'mask' | 'sky'>;
   /** Margem de lama no chão em volta (lagos). */
   muddy?: boolean;
+  /**
+   * Brilho próprio (lava): esta cor entra no lugar do reflexo do céu e não muda com a hora do dia.
+   */
+  glow?: string;
   /** Mar aberto: a água continua para fora do mapa. */
   open?: boolean;
   /**
@@ -41,6 +49,15 @@ export interface WaterBody {
    * Sem isto, vale o alcance da inundação a partir de `source`.
    */
   covers?: (x: number, z: number) => boolean;
+}
+
+/** Uma passagem para outro mapa: um torii na borda. */
+export interface Gate {
+  id: string;
+  /** Nome do terreno (em `sites`) onde fica o torii. A frente do terreno olha para dentro do mapa. */
+  site: string;
+  /** Para onde leva: o mapa e o portão de chegada lá. */
+  to: { map: string; gate: string };
 }
 
 export type Element = 'water' | 'earth' | 'fire';
@@ -72,4 +89,12 @@ export interface MapDefinition {
   waters: WaterBody[];
   fog: { near: number; far: number };
   mood: { day: Mood; dusk: Mood };
+  gates: Gate[];
+  /** O que este mapa tem de diferente no chão, nas árvores, no horizonte, na música e no vento. */
+  ground?: GroundLook;
+  trees?: Pick<ScatterOptions, 'density' | 'coastal' | 'treeline' | 'salt'>;
+  backdrop?: Omit<DistantBackdropOptions, 'haze' | 'sunDir'>;
+  score?: Score;
+  /** Força do som do vento (0 a 1). */
+  wind?: number;
 }

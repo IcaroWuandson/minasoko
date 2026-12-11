@@ -103,4 +103,5 @@ export const MINASOKO: MapDefinition = {
   ],
   fog: { near: 45, far: 330 },
   mood: { day: DAY, dusk: DUSK },
+  gates: [{ id: 'norte', site: 'portão do norte', to: { map: 'iwane', gate: 'sul' } }],
 };

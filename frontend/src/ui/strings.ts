@@ -19,6 +19,13 @@ export const text = {
     nagi: 'Acordando a Nagi…',
   },
 
+  /** Véu de viagem: o que aparece debaixo do nome da província de chegada. */
+  travel: {
+    water: 'Província da água',
+    earth: 'Província da terra',
+    fire: 'Província do fogo',
+  },
+
   pause: {
     title: 'Pausa',
     kanji: '小休止',
