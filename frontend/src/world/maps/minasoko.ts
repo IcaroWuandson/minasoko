@@ -3,6 +3,7 @@ import { palette } from '../../data/palette';
 import { MINASOKO_TREES } from '../forest';
 import { LAKE, SEA_LEVEL, WORLD_SIZE, lakeDistance, siteHeight, terrainHeight } from '../terrain-shape';
 import { CAMP, SITES, VILLAGE_CENTER } from '../village-layout';
+import { villageTrailAt } from '../village-paths';
 import type { MapDefinition, Mood } from './map-definition';
 
 const FOG_COLOR = '#b7c6cf';
@@ -56,6 +57,7 @@ export const MINASOKO: MapDefinition = {
   heightAt: terrainHeight,
   siteHeight,
   sites: SITES,
+  trailAt: villageTrailAt,
   spawnNear: VILLAGE_CENTER,
   clearings: [{ x: CAMP.fire.x, z: CAMP.fire.z, radius: CAMP.clearing }],
   seaLevel: SEA_LEVEL,

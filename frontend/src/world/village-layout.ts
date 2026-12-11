@@ -33,10 +33,19 @@ export interface Site {
   halfZ: number;
   /** Largura da faixa em que o chão nivelado volta ao relevo natural (m). */
   blend: number;
+  /** Altura do chão nivelado (m). Sem isto, a média do relevo natural no terreno. */
+  height?: number;
+  /**
+   * Terreno na beira do lago (moinho, quiosque): um aterro baixo que entra na margem. Precisa de
+   * `height` acima do nível da água, para a bacia não vazar.
+   */
+  shore?: boolean;
   pieces: SitePiece[];
 }
 
 const KEN = 1.82;
+/** Centro do forte. A colina dele (terrain-shape.ts) fica no mesmo lugar. */
+export const FORT = { x: 78, z: -72 };
 const minka = (name: string, x: number, z: number, yaw: number, extras: SitePiece[] = []): Site => ({
   name,
   x,
@@ -71,8 +80,39 @@ const fenceLine = (modules: number, gate: number, dz: number): SitePiece[] => {
 /** Um par de lanternas de pedra, uma de cada lado do caminho. */
 const lanternPair = (dx: number, dz: number): SitePiece[] => [-1, 1].map((side) => ({ model: 'stone-lantern', piece: 'stone-lantern', dx: side * dx, dz }));
 
-/** Onde a Nagi nasce: no meio da vila. */
-export const VILLAGE_CENTER = { x: -1, z: 20 };
+/** Passo da muralha do forte: um módulo (2 ken). */
+const WALL = 2 * KEN;
+
+/**
+ * Muralha do forte: um quadrado de `k` passos de meio lado, com o portão no meio da frente e uma
+ * peça de canto em cada quina. O lado de fora de cada módulo é o +z dele, girado para fora.
+ */
+const fortWalls = (k: number): SitePiece[] => {
+  const r = k * WALL;
+  const side = (dyaw: number, at: (t: number) => [number, number], gate: boolean): SitePiece[] =>
+    Array.from({ length: 2 * k - 1 }, (_, i): SitePiece => {
+      const [dx, dz] = at((i - (k - 1)) * WALL);
+      return { model: 'castle-wall', piece: gate && i === k - 1 ? 'castle-gate' : 'castle-wall', dx, dz, dyaw };
+    });
+  return [
+    ...side(0, (t) => [t, r], true),
+    ...side(Math.PI / 2, (t) => [r, t], false),
+    ...side(Math.PI, (t) => [t, -r], false),
+    ...side(-Math.PI / 2, (t) => [-r, t], false),
+    { model: 'castle-wall', piece: 'castle-wall-corner', dx: r, dz: r },
+    { model: 'castle-wall', piece: 'castle-wall-corner', dx: r, dz: -r, dyaw: Math.PI / 2 },
+    { model: 'castle-wall', piece: 'castle-wall-corner', dx: -r, dz: -r, dyaw: Math.PI },
+    { model: 'castle-wall', piece: 'castle-wall-corner', dx: -r, dz: r, dyaw: -Math.PI / 2 },
+  ];
+};
+
+/** Tralha solta (carroça, barris, fardos...): assenta no chão onde estiver, dentro ou fora do nivelado. */
+const prop = (piece: string, dx: number, dz: number, dyaw = 0): SitePiece => ({ model: 'village-props', piece, dx, dz, dyaw, ground: [0, 0] });
+/** Oratório, jizō ou komainu, do mesmo jeito. */
+const sacred = (piece: string, dx: number, dz: number, dyaw = 0): SitePiece => ({ model: 'roadside-shrine', piece, dx, dz, dyaw, ground: [0, 0] });
+
+/** Onde a Nagi nasce com `?notitle`: na praça da vila, ao lado do poço. */
+export const VILLAGE_CENTER = { x: 11, z: 22 };
 
 /**
  * Acampamento da Nagi na margem oeste do lago, com o pagode do outro lado da água. É onde a tela
@@ -88,72 +128,56 @@ export const CAMP = {
   clearing: 11,
 };
 
-export const SITES: Site[] = [
-  // Vila: entre o lago e a praia
-  minka('casa do oeste', -38, 27, 0.6, fenceLine(3, 1, 6.2)),
-  minka('casa do meio', -14, 29, -0.12, fenceLine(3, 2, 6.2)),
-  minka('casa do leste', 10, 31, -0.5),
-  minka('casa da estrada', 27, -6, 0.9, fenceLine(3, 0, 6.2)),
-  { name: 'armazém', x: 17.5, z: 12, yaw: 0.1, halfX: 6.5, halfZ: 6, blend: 10, pieces: [{ model: 'storehouse-kura', piece: 'storehouse-kura' }] },
-  { name: 'poço', x: -2, z: 26, yaw: 0, halfX: 2.5, halfZ: 2.5, blend: 4, pieces: [{ model: 'well', piece: 'well' }] },
-  { name: 'torre de vigia', x: 37, z: 40, yaw: 0, halfX: 4.5, halfZ: 4.5, blend: 8, pieces: [{ model: 'watchtower', piece: 'watchtower' }] },
-  // Ponta oeste da vila: a casa do chefe, com muro e portão próprios
-  {
-    name: 'casa do chefe',
-    x: -64,
-    z: 24,
-    yaw: 0.3,
-    halfX: 11,
-    halfZ: 11.5,
-    blend: 11,
-    pieces: [{ model: 'house-chief', piece: 'house-chief', dz: -3.5 }, ...wallLine(2, 8.5)],
-  },
-  // Entrada da vila, na estrada que sobe para o santuário: a passagem do portão corre leste–oeste
-  { name: 'portão', x: 30, z: 22, yaw: Math.PI / 2, halfX: 8.5, halfZ: 3.5, blend: 10, pieces: wallLine(1) },
-  // Fora do portão, ao pé do morro: a oficina
-  { name: 'oficina', x: 58, z: 21, yaw: -0.5, halfX: 6.5, halfZ: 5.5, blend: 9, pieces: [{ model: 'workshop', piece: 'workshop' }] },
-  // Caminho do santuário: um torii a meia subida, com lanternas
-  {
-    name: 'torii do caminho',
-    x: 46,
-    z: 0,
-    yaw: -0.69,
-    halfX: 4.5,
-    halfZ: 2.5,
-    blend: 7,
-    pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.5, 0.6)],
-  },
-  // Morro do santuário, a leste
-  {
-    name: 'santuário',
-    x: 58,
-    z: -12,
-    yaw: -1.05,
-    halfX: 11,
-    halfZ: 11,
-    blend: 12,
-    pieces: [
-      { model: 'shrine-hall', piece: 'shrine-hall' },
-      { model: 'torii', piece: 'torii', dz: 9.7 },
-      ...lanternPair(2.7, 7.3),
-    ],
-  },
-  { name: 'torre do sino', x: 69, z: -29, yaw: -1.05, halfX: 4.5, halfZ: 4.5, blend: 8, pieces: [{ model: 'bell-tower', piece: 'bell-tower' }] },
-  // Ao pé das colinas do norte: a passagem para Iwane. A frente olha para o vale.
-  {
-    name: 'portão do norte',
-    x: 8,
-    z: -78,
-    yaw: 0,
-    halfX: 5.5,
-    halfZ: 6.5,
-    blend: 9,
-    pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.6, 2.6)],
-  },
-  { name: 'pagode', x: 46, z: -32, yaw: -1.05, halfX: 7.5, halfZ: 7.5, blend: 10, pieces: [{ model: 'pagoda', piece: 'pagoda' }] },
+/** Giro dos terrenos do morro sagrado: todos olham para o lago, no mesmo eixo. */
+const SACRED = -1.05;
+/** Altura do pátio no alto do morro: santuário, sino e pagode ficam quase no mesmo plano. */
+const TERRACE = 12.2;
+const EAST = Math.PI / 2;
+const WEST = -Math.PI / 2;
+const NORTH = Math.PI;
 
-  // Terceiro lote
-  // Praia da vila: o canto dos pescadores. O barco fica na areia e o píer avança sobre o mar
+/**
+ * Minasoko por bairros, ligados pelos caminhos de village-paths.ts:
+ *   vila (praça do poço) · pescadores (praia oeste) · ponta oeste (casa do chefe) · oficinas (fora
+ *   do portão) · morro sagrado (leste) · margem do lago · pouso do norte · forte (colina nordeste)
+ */
+export const SITES: Site[] = [
+  // ---- Vila: casas em volta da praça do poço, a sudeste do lago ----
+  {
+    name: 'poço',
+    x: 16,
+    z: 24,
+    yaw: 0,
+    halfX: 2.5,
+    halfZ: 2.5,
+    blend: 4,
+    pieces: [{ model: 'well', piece: 'well' }, prop('notice-board', -7.5, -3.5, 0.5), prop('cart', 6.5, 3.5, -0.9), prop('barrels', 7.5, -4.5, 0.4)],
+  },
+  minka('casa do norte', 25, 6, 0, [...fenceLine(3, 1, 6.2), prop('rice-rack', -11.5, 3, 1.3)]),
+  minka('casa do oeste', -3, 31, EAST, [...fenceLine(3, 1, 6.2), prop('haystack', -3, -10.5)]),
+  { ...minka('casa do sul', 17, 34.5, NORTH, [prop('rice-bales', 10, 1.5, 0.3)]), blend: 7 },
+  { name: 'armazém', x: 36, z: 32.5, yaw: NORTH, halfX: 6.5, halfZ: 6, blend: 9, pieces: [{ model: 'storehouse-kura', piece: 'storehouse-kura' }, prop('rice-bales', -8, 3.5, 0.2)] },
+  // Entrada da vila, na estrada que sai para as oficinas e o santuário: a passagem corre leste–oeste
+  { name: 'portão', x: 54, z: 28, yaw: EAST, halfX: 8.5, halfZ: 3.5, blend: 9, pieces: wallLine(1) },
+  { name: 'torre de vigia', x: -16, z: 36.5, yaw: 0, halfX: 4.5, halfZ: 4.5, blend: 7, pieces: [{ model: 'watchtower', piece: 'watchtower' }] },
+  // No caminho do oeste, entre a vila e os pescadores
+  minka('casa da estrada', -30, 31, NORTH, [...fenceLine(3, 2, 6.2), prop('rice-rack', 12, 2, 1.45), prop('haystack', -11, 3)]),
+  // Moinho da vila: num aterro na margem sul do lago, com a roda na água
+  {
+    name: 'moinho',
+    x: -20.85,
+    z: 6.8,
+    yaw: 2.09,
+    halfX: 2.2,
+    halfZ: 4.5,
+    blend: 3,
+    height: 6.95,
+    shore: true,
+    pieces: [{ model: 'watermill', piece: 'watermill', ground: [0, 0] }],
+  },
+  { name: 'celeiro', x: -44, z: 16, yaw: 0, halfX: 4, halfZ: 4, blend: 5, pieces: [{ model: 'granary', piece: 'granary' }] },
+
+  // ---- Pescadores: na praia oeste. O barco fica na areia e o píer avança sobre o mar ----
   {
     name: 'pescadores',
     x: -49,
@@ -168,19 +192,81 @@ export const SITES: Site[] = [
       { model: 'fishing-hut', piece: 'boat', dx: 6.5, dz: 7, dyaw: 0.5, ground: [0, 0] },
       // a ponta de terra do píer encosta na beira do chão nivelado
       { model: 'fishing-hut', piece: 'pier', dx: -2, dz: 8.2, ground: [0, -5] },
+      prop('barrels', -6.5, -1, 1.2),
     ],
   },
-  // Ponta oeste, atrás da casa do chefe: o celeiro de arroz
-  { name: 'celeiro', x: -81, z: 31, yaw: 0.3, halfX: 4, halfZ: 4, blend: 6, pieces: [{ model: 'granary', piece: 'granary' }] },
-  // Na estrada da vila para o norte, à beira do lago: a casa de chá
-  { name: 'casa de chá', x: 13, z: -34, yaw: -0.4, halfX: 5.5, halfZ: 5.5, blend: 7, pieces: [{ model: 'teahouse', piece: 'teahouse' }] },
-  // Ponta nordeste do lago: o moinho, com a roda virada para a água
-  { name: 'moinho', x: -7, z: -43.5, yaw: Math.PI + 0.5, halfX: 5.5, halfZ: 5, blend: 6, pieces: [{ model: 'watermill', piece: 'watermill' }] },
-  // Pouso do norte: a rua corre leste–oeste em z = -63, em cima da trilha. Lado norte (fachadas
-  // para o sul): salão de treino no cruzamento e hospedaria; lado sul: estábulo e casa de banho
+
+  // ---- Ponta oeste: a casa do chefe, com muro e portão próprios, de frente para a vila ----
+  {
+    name: 'casa do chefe',
+    x: -66,
+    z: 24,
+    yaw: EAST,
+    halfX: 11,
+    halfZ: 11.5,
+    blend: 10,
+    pieces: [{ model: 'house-chief', piece: 'house-chief', dz: -3.5 }, ...wallLine(2, 8.5)],
+  },
+
+  // ---- Oficinas: fora do portão da vila ----
+  { name: 'oficina', x: 68, z: 19, yaw: -0.5, halfX: 6.5, halfZ: 5.5, blend: 8, pieces: [{ model: 'workshop', piece: 'workshop' }, prop('cart', 8.5, 5.5, 2.2)] },
+  { name: 'forno', x: 84, z: 27, yaw: WEST, halfX: 4.3, halfZ: 5.8, blend: 7, pieces: [{ model: 'kiln', piece: 'kiln' }] },
+
+  // ---- Morro sagrado, a leste: tudo no mesmo eixo, olhando para o lago ----
+  // Da vila sobe-se pelo torii; do lago, pelo portão do templo
+  {
+    name: 'torii do caminho',
+    // No pé do morro, colado na rua da vila: daqui a rampa sobe direto até o pátio do santuário
+    x: 44.5,
+    z: 19.5,
+    yaw: -0.2,
+    halfX: 4.5,
+    halfZ: 3,
+    blend: 6,
+    pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.5, 0.6)],
+  },
+  { name: 'portão do templo', x: 30.4, z: -11.7, yaw: SACRED, halfX: 5, halfZ: 4, blend: 11, height: 10.7, pieces: [{ model: 'temple-gate', piece: 'temple-gate' }, sacred('jizo-row', 6.5, 9, 0.5)] },
+  {
+    name: 'santuário',
+    x: 58,
+    z: -12,
+    yaw: SACRED,
+    halfX: 11,
+    halfZ: 11,
+    blend: 15,
+    height: TERRACE,
+    pieces: [
+      { model: 'shrine-hall', piece: 'shrine-hall' },
+      { model: 'torii', piece: 'torii', dz: 9.7 },
+      ...lanternPair(2.7, 7.3),
+      sacred('komainu', -5.2, 8.6, 0.25),
+      sacred('komainu', 5.2, 8.6, -0.25),
+    ],
+  },
+  { name: 'torre do sino', x: 69, z: -29, yaw: SACRED, halfX: 4.5, halfZ: 4.5, blend: 12, height: TERRACE + 0.2, pieces: [{ model: 'bell-tower', piece: 'bell-tower' }] },
+  { name: 'pagode', x: 46, z: -32, yaw: SACRED, halfX: 7.5, halfZ: 7.5, blend: 14, height: TERRACE + 0.8, pieces: [{ model: 'pagoda', piece: 'pagoda' }] },
+
+  // ---- Margem leste do lago, na estrada para o norte ----
+  { name: 'casa de chá', x: 8.5, z: -41, yaw: EAST, halfX: 5.5, halfZ: 5.5, blend: 7, pieces: [{ model: 'teahouse', piece: 'teahouse' }, sacred('hokora', -7.5, 8.5, -0.4)] },
+  // Quiosque num aterro da margem, aberto para a água
+  { name: 'quiosque', x: -19.4, z: -30.6, yaw: (3 * Math.PI) / 4, halfX: 4, halfZ: 4, blend: 3, height: 7.05, shore: true, pieces: [{ model: 'pavilion', piece: 'pavilion' }] },
+
+  // ---- Pouso do norte: a rua corre leste–oeste em z = -63, com o portão do norte no meio ----
+  // Ao pé das colinas do norte: a passagem para Iwane. A frente olha para o vale.
+  {
+    name: 'portão do norte',
+    x: 8,
+    z: -78,
+    yaw: 0,
+    halfX: 5.5,
+    halfZ: 6.5,
+    blend: 9,
+    pieces: [{ model: 'torii', piece: 'torii' }, ...lanternPair(3.6, 2.6)],
+  },
+  // Lado norte da rua (fachadas para o sul)
   {
     name: 'salão de treino',
-    x: -10,
+    x: -12,
     z: -77.5,
     yaw: 0,
     halfX: 9.5,
@@ -192,14 +278,37 @@ export const SITES: Site[] = [
       { model: 'dojo', piece: 'weapon-rack', dx: 5.5, dz: 5.5, dyaw: 0.3 },
     ],
   },
-  { name: 'hospedaria', x: 24, z: -74.5, yaw: 0, halfX: 7.5, halfZ: 6, blend: 8, pieces: [{ model: 'inn', piece: 'inn' }] },
-  { name: 'estábulo', x: 9, z: -53, yaw: Math.PI, halfX: 6.5, halfZ: 6, blend: 8, pieces: [{ model: 'stable', piece: 'stable' }] },
-  { name: 'casa de banho', x: 25, z: -52, yaw: Math.PI, halfX: 6.5, halfZ: 6.5, blend: 8, pieces: [{ model: 'bathhouse', piece: 'bathhouse' }] },
-  // Na subida do lago para o pagode: o portão do templo, no eixo do pagode
-  { name: 'portão do templo', x: 34, z: -21, yaw: -1.05, halfX: 5, halfZ: 4, blend: 7, pieces: [{ model: 'temple-gate', piece: 'temple-gate' }] },
-  // Ponta leste da rua: a loja do comerciante no lado norte e, em frente, a casa geminada
-  { name: 'loja do comerciante', x: 38.5, z: -74, yaw: 0, halfX: 5.5, halfZ: 6, blend: 7, pieces: [{ model: 'merchant-house', piece: 'merchant-house' }] },
-  { name: 'casa geminada', x: 42, z: -56, yaw: Math.PI, halfX: 8.5, halfZ: 4.5, blend: 7, pieces: [{ model: 'row-house', piece: 'row-house' }] },
+  { name: 'hospedaria', x: 24, z: -74.5, yaw: 0, halfX: 7.5, halfZ: 6, blend: 8, pieces: [{ model: 'inn', piece: 'inn' }, prop('cart', -9.5, 5, 0.6), prop('notice-board', -10.5, 9.5, 0.2)] },
+  { name: 'loja do comerciante', x: 38.5, z: -74, yaw: 0, halfX: 5.5, halfZ: 6, blend: 7, pieces: [{ model: 'merchant-house', piece: 'merchant-house' }, prop('barrels', 6.8, 4.5, -0.3)] },
+  // Lado sul (fachadas para o norte)
+  { name: 'casa geminada', x: -13, z: -52.5, yaw: NORTH, halfX: 8.5, halfZ: 4.5, blend: 7, pieces: [{ model: 'row-house', piece: 'row-house' }] },
+  { name: 'estábulo', x: 23, z: -52, yaw: NORTH, halfX: 6.5, halfZ: 6, blend: 8, pieces: [{ model: 'stable', piece: 'stable' }, prop('haystack', 9, 2.5), prop('rice-bales', -8, -4, 0.4)] },
+  { name: 'casa de banho', x: 38.5, z: -52, yaw: NORTH, halfX: 6.5, halfZ: 6.5, blend: 8, pieces: [{ model: 'bathhouse', piece: 'bathhouse' }] },
+
+  // ---- Forte, na colina do nordeste: muralha quadrada, portão ao sul, duas torres guardando a
+  // entrada por dentro e a torre principal ao fundo ----
+  {
+    name: 'forte',
+    x: FORT.x,
+    z: FORT.z,
+    yaw: 0,
+    halfX: 17,
+    halfZ: 17,
+    blend: 16,
+    height: 14.5,
+    pieces: [
+      ...fortWalls(4),
+      { model: 'castle-keep', piece: 'castle-keep', dz: -5 },
+      // As torres ficam por dentro, uma de cada lado da entrada; a escada de cada uma desce para o pátio
+      { model: 'castle-turret', piece: 'castle-turret', dx: 8.7, dz: 8.7 },
+      { model: 'castle-turret', piece: 'castle-turret', dx: -8.7, dz: 8.7, dyaw: WEST },
+      ...lanternPair(3, 8.5),
+      { model: 'dojo', piece: 'weapon-rack', dx: -10.5, dz: -2, dyaw: EAST },
+      ...[-9, -7.5].map((dz): SitePiece => ({ model: 'dojo', piece: 'training-post', dx: -8.5, dz })),
+      { model: 'village-props', piece: 'barrels', dx: 10.5, dz: -1.5, dyaw: 0.6 },
+      { model: 'village-props', piece: 'rice-bales', dx: 10.8, dz: -5, dyaw: 0.2 },
+    ],
+  },
 ];
 
 /** Ponto do mundo (x, z) no espaço do terreno: x para a direita de quem olha a fachada, z para a frente. */

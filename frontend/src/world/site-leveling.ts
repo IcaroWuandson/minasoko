@@ -22,7 +22,7 @@ export function levelSites(natural: HeightFn, sites: readonly Site[], keep?: (x:
   // A média do relevo natural no centro e nos quatro cantos: corta de um lado mais ou menos o
   // que aterra do outro
   const siteHeight = (site: Site): number => {
-    let h = heights.get(site);
+    let h = site.height ?? heights.get(site);
     if (h === undefined) {
       const corners = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => fromSite(site, sx * site.halfX, sz * site.halfZ));
       h = corners.reduce((sum, p) => sum + natural(p.x, p.z), 0) / corners.length;
@@ -41,6 +41,8 @@ export function levelSites(natural: HeightFn, sites: readonly Site[], keep?: (x:
       if (d >= site.blend) continue;
       if (d === 0) return siteHeight(site);
       const w = smoothstep(site.blend, 0, d);
+      // Colado na borda o peso arredonda para 1 e a conta abaixo viraria infinito sobre infinito
+      if (w > 1 - 1e-9) return siteHeight(site);
       const pull = w / (1 - w);
       strongest = Math.max(strongest, w);
       total += pull;

@@ -79,6 +79,11 @@ export interface MapDefinition {
   /** Altura do chão nivelado de um terreno. */
   siteHeight: (site: Site) => number;
   sites: Site[];
+  /**
+   * Caminhos de terra do mapa: 0 = grama, 1 = miolo do caminho. Sem isto, valem as trilhas de
+   * ruído (ground-cover.ts).
+   */
+  trailAt?: (x: number, z: number) => number;
   /** A Nagi nasce no ponto mais plano perto daqui. */
   spawnNear: { x: number; z: number };
   /** Clareiras a mais (além do nascimento e dos terrenos), onde não nasce árvore. */

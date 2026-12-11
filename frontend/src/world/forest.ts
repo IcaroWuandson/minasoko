@@ -62,6 +62,8 @@ export interface ScatterOptions {
   treeline?: number;
   /** Muda o sorteio: dois mapas com o mesmo relevo não teriam as árvores nos mesmos lugares. */
   salt?: number;
+  /** Caminhos do mapa (0 a 1): não nasce árvore neles. Sem isto, as trilhas de ruído. */
+  trailAt?: (x: number, z: number) => number;
   /** Espécies que nascem no mapa (padrão: só o pinheiro). */
   species?: readonly TreeSpeciesId[];
   /** A geografia que os habitats consultam. Sem ela, não há casas, lago, morro sagrado nem bambuzal. */
@@ -87,7 +89,7 @@ export interface LocalGeography {
 export const BAMBOO_GROVES = [
   { name: 'bambuzal do norte', x: -44, z: -73, radius: 17 },
   { name: 'bambuzal do lago', x: -37, z: -54, radius: 16 },
-  { name: 'bambuzal das casas', x: -47, z: 9, radius: 12 },
+  { name: 'bambuzal da estrada', x: -2, z: 4, radius: 12 },
 ] as const;
 
 /** Quanto um ponto está dentro de um bambuzal: 1 no miolo, 0 na borda e fora. */
@@ -224,6 +226,7 @@ export function scatterTrees(terrain: Terrain, opts: ScatterOptions): TreeSpot[]
   const amount = opts.density ?? 1;
   if (amount <= 0) return spots;
   const wanted = opts.species ?? ['pine'];
+  const trail = opts.trailAt ?? trailAt;
   const local = opts.local;
   for (const species of (Object.keys(HABITATS) as TreeSpeciesId[]).filter((s) => wanted.includes(s))) {
     const habitat = HABITATS[species];
@@ -236,7 +239,7 @@ export function scatterTrees(terrain: Terrain, opts: ScatterOptions): TreeSpot[]
         const y = terrain.heightAt(x, z);
         if (terrain.slopeAt(x, z) > habitat.slope) continue;
         if (opts.waterDepth(x, y - 0.6, z) > 0) continue;
-        if (trailAt(x, z) > 0.25) continue;
+        if (trail(x, z) > 0.25) continue;
         if (opts.clearings?.some((c) => Math.hypot(x - c.x, z - c.z) < c.radius)) continue;
 
         const place: Place = {
