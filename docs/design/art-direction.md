@@ -84,6 +84,25 @@ Luz e hora do dia:
 | Cerca de bambu (módulo, mourão, porteira) | aprovada em 2026-12-10 | [fence.png](../previews/fence.png) |
 | Poço | aprovado em 2026-12-10 | [well.png](../previews/well.png) |
 | Segundo lote no mundo | aprovado em 2026-12-10 | [vila](../previews/world-second-batch.png), [santuário e vistas aéreas](../previews/world-second-batch-shrine.png) |
+| Casa de chá | aguardando aprovação | [teahouse.png](../previews/teahouse.png) |
+| Hospedaria | aguardando aprovação | [inn.png](../previews/inn.png) |
+| Salão de treino (dojo), postes e cabide de armas | aguardando aprovação | [dojo.png](../previews/dojo.png) |
+| Celeiro de arroz | aguardando aprovação | [granary.png](../previews/granary.png) |
+| Casa de banho | aguardando aprovação | [bathhouse.png](../previews/bathhouse.png) |
+| Estábulo | aguardando aprovação | [stable.png](../previews/stable.png) |
+| Moinho d'água | aguardando aprovação | [watermill.png](../previews/watermill.png) |
+| Cabana de pescador, píer, barco e varal de rede | aguardando aprovação | [fishing-hut.png](../previews/fishing-hut.png) |
+| Portão de templo (*nijūmon*) | aguardando aprovação | [temple-gate.png](../previews/temple-gate.png) |
+| Oratório, jizō, fileira de jizō e komainu | aguardando aprovação | [roadside-shrine.png](../previews/roadside-shrine.png) |
+| Quiosque do lago | aguardando aprovação | [pavilion.png](../previews/pavilion.png) |
+| Pontes (arqueada e pinguela; ainda sem lugar no mapa) | aguardando aprovação | [bridge.png](../previews/bridge.png) |
+| Torre de canto do castelo | aguardando aprovação | [castle-turret.png](../previews/castle-turret.png) |
+| Muralha, canto e portão do castelo | aguardando aprovação | [castle-wall.png](../previews/castle-wall.png) |
+| Torre principal do castelo | aguardando aprovação | [castle-keep.png](../previews/castle-keep.png) |
+| Casa geminada (*nagaya*) | aguardando aprovação | [row-house.png](../previews/row-house.png) |
+| Loja de comerciante (*machiya*) | aguardando aprovação | [merchant-house.png](../previews/merchant-house.png) |
+| Tralha da vila (carroça, barris, fardos, varal de arroz, monte de feno, quadro de avisos) | aguardando aprovação | [village-props.png](../previews/village-props.png) |
+| Forno de cerâmica (*noborigama*) | aguardando aprovação | [kiln.png](../previews/kiln.png) |
 
 Próximos, nesta ordem: outras árvores (cedro, bordo, bambu) → pássaros → animais → refazer Mogu e
 inimigos.
