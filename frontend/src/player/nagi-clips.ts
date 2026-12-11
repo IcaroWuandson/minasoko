@@ -37,11 +37,16 @@ export type NagiClipName =
   | 'climb'
   | 'sit'
   | 'standUp'
-  | SeatedGesture;
+  | SeatedGesture
+  | StandGesture;
 
 /** Gestos da Nagi sentada (tela de início). Todos começam e terminam na pose de sentar. */
 export const SEATED_GESTURES = ['sitInspect', 'sitSharpen', 'sitWarm', 'sitLook'] as const;
 export type SeatedGesture = (typeof SEATED_GESTURES)[number];
+
+/** Gestos da Nagi em pé, para o Mogu: a reverência e o chamado. Começam e terminam na pose parada. */
+export const STAND_GESTURES = ['bow', 'call'] as const;
+export type StandGesture = (typeof STAND_GESTURES)[number];
 
 /**
  * O que acontece dentro de cada gesto, em segundos do clipe: quando a lâmina e a pedra de amolar
@@ -1159,6 +1164,41 @@ const standHalf: Pose = {
   forearm_R: [-28, 0, 0],
 };
 
+// Reverência: dobra na cintura de costas retas, mãos junto às coxas; o quadril recua para equilibrar
+const bowDown = with_(idleA, {
+  hipsZ: -0.05,
+  hipsY: -0.02,
+  spine: [26, 0, 0],
+  chest: [20, 0, 0],
+  neck: [6, 0, 0],
+  head: [4, 0, 0],
+  thigh_L: [-12, 0, 4],
+  thigh_R: [-12, 0, -4],
+  shin_L: [8, 0, 0],
+  shin_R: [8, 0, 0],
+  foot_L: [4, 0, 0],
+  foot_R: [4, 0, 0],
+  upperArm_L: [-30, 0, 4],
+  upperArm_R: [-30, 0, -4],
+  forearm_L: [-6, 0, 0],
+  forearm_R: [-6, 0, 0],
+});
+// Chamado: a mão direita sobe à boca, o peito abre e o queixo levanta para o assobio
+const callRaise = with_(idleA, {
+  spine: [-3, 0, 0],
+  chest: [-5, -6, 0],
+  head: [-8, 0, 0],
+  upperArm_R: [-42, 0, 22],
+  forearm_R: [-140, 0, 0],
+  upperArm_L: [8, 0, 10],
+});
+const callOut = with_(callRaise, {
+  chest: [-7, -6, 0],
+  head: [-11, 0, 0],
+  upperArm_R: [-50, 0, 20],
+  forearm_R: [-140, 0, 0],
+});
+
 /**
  * walk/jog/run têm duração 1 (um ciclo = dois passos) e o contato do pé esquerdo no tempo 0,
  * para ficarem sincronizados na mistura. No trote e na corrida o apoio é curto e o voo, longo.
@@ -1277,6 +1317,19 @@ export function createNagiClips(): Record<NagiClipName, THREE.AnimationClip> {
       [2.4, lookLakeB],
       [3.4, lookLake],
       [4.6, sitA],
+    ]),
+    bow: makeClip('bow', [
+      [0, idleA],
+      [0.6, bowDown],
+      [1.3, bowDown],
+      [2.0, idleA],
+    ]),
+    call: makeClip('call', [
+      [0, idleA],
+      [0.35, callRaise],
+      [0.6, callOut],
+      [1.0, callRaise],
+      [1.5, idleA],
     ]),
     climb: makeClip('climb', [
       [0, hangA],

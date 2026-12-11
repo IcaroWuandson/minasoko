@@ -23,7 +23,10 @@ import { DeepWaterGuard } from './player/deep-water-guard';
 import { PlayerSoundTracker } from './player/player-sound-events';
 import { Hud } from './ui/hud';
 import { MOGU_SPOT, TitleScene } from './title/title-scene';
-import { MOGU_MODEL_URL, Mogu, moguConfig } from './companion/mogu';
+import { MOGU_MODEL_URL, MOGU_SKELETON, Mogu, moguConfig } from './companion/mogu';
+import { BondDirector, type BondCue } from './companion/bond-director';
+import { MoguVoice } from './companion/mogu-voice';
+import { Subtitle } from './ui/subtitle';
 import { BootScreen } from './ui/boot-screen';
 import { GameMenu } from './ui/game-menu';
 import { MenuSounds } from './ui/menu-sounds';
@@ -160,6 +163,39 @@ async function main(): Promise<void> {
   let gates = mapOf() ? new GateWatch(mapOf()!.def) : null;
 
   const hud = new Hud(uiRoot);
+
+  // O vínculo entre os dois: o diretor decide as deixas; aqui elas viram legenda, gesto e som
+  const bond = new BondDirector();
+  const moguVoice = new MoguVoice(audio.context, audio.channelInput('sfx'));
+  const subtitle = new Subtitle(uiRoot);
+  const moguEyes = new THREE.Vector3();
+  /** Segundos em que a Nagi não tira os olhos do Mogu (algo acabou de acontecer entre os dois). */
+  let attention = 0;
+  const playCue = (cue: BondCue): void => {
+    if (!mogu) return;
+    attention = 3.5;
+    if (cue.kind === 'line') return subtitle.show(cue.text);
+    if (cue.kind === 'nagi') {
+      animator.playGesture(cue.act);
+      if (cue.act === 'call') moguVoice.nagiWhistle();
+      return;
+    }
+    if (cue.act) mogu.play(cue.act, cue.target);
+    if (cue.come) mogu.come();
+    // De longe a voz dele chega mais fraca
+    const far = mogu.feet.distanceTo(player.feet);
+    if (cue.sound) moguVoice.play(cue.sound, 1 / (1 + (far / 9) ** 2));
+  };
+  /** O inimigo mais perto da Nagi, para o Mogu apontar. */
+  const nearestThreat = (): THREE.Vector3 | null => {
+    let best: THREE.Vector3 | null = null;
+    let bestDist = Infinity;
+    for (const enemy of mapOf()?.enemies.enemies ?? []) {
+      const d = enemy.position.distanceToSquared(player.feet);
+      if (d < bestDist) [best, bestDist] = [enemy.position, d];
+    }
+    return best;
+  };
   // Configurações do jogador: valem agora e a cada mudança no menu
   type ShadowLight = THREE.Light & { shadow: THREE.LightShadow };
   let fogBase: { near: number; far: number } | null = null;
@@ -215,6 +251,7 @@ async function main(): Promise<void> {
     if (!s.graphics.showFps) hud.setFps(null);
     cam.invertY = s.camera.invertY;
     audio.setVolumes(s.audio.master, s.audio.music, s.audio.sfx);
+    subtitle.setEnabled(s.audio.subtitles);
   };
   applySettings(settings.value);
   settings.subscribe(applySettings);
@@ -270,6 +307,7 @@ async function main(): Promise<void> {
     if (game.mode === 'travel') {
       input.setEnabled(false);
       hud.setVisible(false);
+      subtitle.setVisible(false);
       debug.setSuppressed(true);
       return;
     }
@@ -285,6 +323,7 @@ async function main(): Promise<void> {
     if (mogu) mogu.object.visible = !(game.mode === 'title' && title);
     input.setEnabled(playing);
     hud.setVisible(playing);
+    subtitle.setVisible(playing);
     const onTitle = game.mode === 'title';
     // O vento de fundo sopra durante o jogo e, mais fraco, no acampamento da tela de início
     sounds.setWind(playing || (onTitle && !!title), onTitle ? 0.15 : (mapOf()?.def.wind ?? 0.5));
@@ -310,6 +349,8 @@ async function main(): Promise<void> {
       // No mundo aberto quem a leva de volta (ao acampamento) é a tela de início
       if (!title) player.teleport(level.spawn);
       soundTracker.reset();
+      bond.reset();
+      subtitle.clear();
     }
     // Saindo do acampamento, o Mogu está no lago, onde espiava: vem nadando até ela
     if (mode === 'playing' && (previous === 'title' || previous === 'story') && title && mogu && level instanceof WorldLevel) {
@@ -431,6 +472,8 @@ async function main(): Promise<void> {
       moguBeside();
       gates = new GateWatch(def);
       soundTracker.reset();
+      bond.reset();
+      subtitle.clear();
       mapData = null;
 
       const wanted = def.score ?? GAME_SCORE;
@@ -461,6 +504,7 @@ async function main(): Promise<void> {
       await veil.cover({ kanji: target.kanji, name: target.name, note: text.travel[target.element] });
       // O nome fica na tela tempo de ser lido, mesmo que o mapa carregue num instante
       await Promise.all([loadMap(to.map, to.gate), wait(reducedMotion ? 600 : 1500)]);
+      bond.arrive(target.element);
     } catch (err) {
       console.error(`A viagem para ${target.name} falhou`, err);
     } finally {
@@ -537,7 +581,7 @@ async function main(): Promise<void> {
       physics.step(dt);
       player.postPhysics();
       if (moguOn) mogu!.postPhysics();
-      waterGuard.fixedUpdate();
+      const rescued = waterGuard.fixedUpdate();
       level.sync();
       if (player.object.position.y < -30) player.teleport(level.spawn);
       // Atravessou um portão: viaja para o mapa do outro lado
@@ -549,6 +593,17 @@ async function main(): Promise<void> {
       const feet = player.feet;
       const heard = soundTracker.update(dt, player, level.waterDepthAt?.(feet.x, feet.y, feet.z) ?? 0);
       if (game.playing) for (const event of heard) sounds.play(event);
+      // A Nagi e o Mogu um com o outro: só durante o jogo, com ele em cena
+      if (game.playing && moguOn) {
+        const cues = bond.update(dt, {
+          nagi: { feet, speed: Math.hypot(player.velocity.x, player.velocity.z), state: player.state, grounded: player.grounded, waterDepth: level.waterDepthAt?.(feet.x, feet.y, feet.z) ?? 0 },
+          mogu: mogu!,
+          threat: nearestThreat(),
+          rescued,
+          interact: input.consume('interact'),
+        });
+        for (const cue of cues) playCue(cue);
+      }
     },
     (alpha, frameDt) => {
       if (game.mode !== 'paused') {
@@ -556,7 +611,14 @@ async function main(): Promise<void> {
         player.render(alpha);
         animator.update(frameDt, player);
         nagi.scarf.update(frameDt, time);
-        if (mogu?.object.visible) mogu.render(alpha, frameDt, time, player.object.position);
+        if (mogu?.object.visible) {
+          mogu.render(alpha, frameDt, time, player.object.position);
+          // Com ele por perto, a cabeça dela o procura; a legenda segue o relógio do jogo
+          attention = Math.max(0, attention - frameDt);
+          const close = mogu.object.position.distanceTo(player.object.position) < (attention > 0 ? 14 : 6);
+          animator.lookAt(close ? moguEyes.copy(mogu.object.position).setY(mogu.object.position.y + MOGU_SKELETON.measures.eyes) : null, attention > 0);
+        } else animator.lookAt(null);
+        subtitle.update(frameDt);
         cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
         if (title) {
           title.fire.update(time);
@@ -600,7 +662,7 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, mogu, state: game, settings, governor, strain, renderer, menu, sounds, music, title, loadMap, travel, toTitle } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, mogu, bond, moguVoice, subtitle, playCue, state: game, settings, governor, strain, renderer, menu, sounds, music, title, loadMap, travel, toTitle } });
 
   // Tudo pronto e a cena já rodando: a abertura esmaece e o menu entra
   if (boot) {

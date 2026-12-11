@@ -4,6 +4,8 @@ import { RAPIER, type Physics } from '../core/physics';
 import { poseBiped, restBipedPose, type BipedStyle } from '../characters/biped-pose';
 import { createFigure, modelUrl, referenceFigure, type Figure, type FigureSkeleton } from '../characters/figure';
 import skeletonData from '../data/mogu-skeleton.json';
+import type { MoguAct } from './bond-director';
+import { BOW_SPILL_AT, FACING_ACTS, GESTURE_TIME, restGesture, sampleGesture } from './mogu-gestures';
 
 export const MOGU_SKELETON = skeletonData as FigureSkeleton;
 export const MOGU_MODEL_URL = modelUrl('mogu');
@@ -36,6 +38,11 @@ export const moguConfig = {
   thirsty: 0.2,
   reach: 26,
   gravity: 24,
+  /** Chamado pela Nagi: por estes segundos ele vem correndo e para mais perto (`callNear`, m). */
+  callTime: 6,
+  callNear: 1.4,
+  /** Quanto do prato derrama numa reverência. */
+  bowSpill: 0.25,
 };
 const cfg = moguConfig;
 
@@ -44,6 +51,10 @@ const QUERY_FLAGS = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilter
 const DOWN = { x: 0, y: -1, z: 0 };
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
+const qx = new THREE.Quaternion();
+const qz = new THREE.Quaternion();
 
 /** follow: atrás da Nagi · refill: foi buscar água para o prato */
 export type MoguGoal = 'follow' | 'refill';
@@ -60,8 +71,8 @@ function angleDiff(from: number, to: number): number {
 
 /**
  * O Mogu no mundo: anda atrás da Nagi, nada quando a água cobre, e leva no alto da cabeça o prato
- * d'água, que seca em terra e enche na água. Não fala, não luta e não é obstáculo: a Nagi e a
- * câmera passam por ele.
+ * d'água, que seca em terra e enche na água. Não fala com palavras: responde com gestos (`act`).
+ * Não luta e não é obstáculo: a Nagi e a câmera passam por ele.
  */
 export class Mogu {
   readonly object = new THREE.Group();
@@ -96,6 +107,14 @@ export class Mogu {
   private speed = 0;
   private swimBlend = 0;
   private lookYaw = 0;
+  /** O gesto em andamento, há quanto tempo (s) e para onde ele se dirige (null = para a Nagi). */
+  private acting: MoguAct | null = null;
+  private actTime = 0;
+  private actTarget: THREE.Vector3 | null = null;
+  private readonly actPoint = new THREE.Vector3();
+  private readonly gesture = restGesture();
+  private called = 0;
+  private lookUp = 0;
 
   /** `gltf`: o modelo; sem ele (nos testes) só o esqueleto. `nagi`: o colisor dela, que ele atravessa. */
   constructor(
@@ -153,6 +172,33 @@ export class Mogu {
     this.swimBlend = this.swimming ? 1 : 0;
   }
 
+  /** O gesto que ele está fazendo, se algum. */
+  get act(): MoguAct | null {
+    return this.acting;
+  }
+
+  /**
+   * Começa um gesto (o anterior é largado). `target`: para onde ele se vira e aponta; sem ele,
+   * para a Nagi. Andando ou nadando o gesto some sozinho: as pernas mandam.
+   */
+  play(act: MoguAct, target: { x: number; y: number; z: number } | null = null): void {
+    this.acting = act;
+    this.actTime = 0;
+    this.actTarget = target ? this.actPoint.set(target.x, target.y, target.z) : null;
+  }
+
+  /** A Nagi chamou: larga o que fazia e vem correndo até bem perto dela. */
+  come(): void {
+    this.called = cfg.callTime;
+    this.goal = 'follow';
+    this.searchWait = 8;
+  }
+
+  /** Derrama parte do prato (a reverência faz isso). */
+  spill(amount: number): void {
+    this.dish = Math.max(0, this.dish - amount);
+  }
+
   /** Antes do physics.step(): decide para onde ir e move a cápsula. `nagi`: os pés dela. */
   fixedUpdate(dt: number, nagi: THREE.Vector3, nagiFacing = 0): void {
     const p = this.currPos;
@@ -162,6 +208,15 @@ export class Mogu {
     // O prato: enche com ele na água, seca devagar em terra
     const wet = this.depth > 0.3;
     this.dish = THREE.MathUtils.clamp(this.dish + (wet ? dt / cfg.fill : -dt / cfg.drain), 0, 1);
+
+    // O gesto anda no relógio da física; curvado até o fim, a água do prato escorre
+    if (this.acting) {
+      const before = this.actTime;
+      this.actTime += dt;
+      if (this.acting === 'bow' && before < BOW_SPILL_AT && this.actTime >= BOW_SPILL_AT && this.speed < 0.3 && !this.swimming) this.spill(cfg.bowSpill);
+      if (this.actTime >= GESTURE_TIME[this.acting]) this.acting = null;
+    }
+    this.called = Math.max(0, this.called - dt);
 
     const away = Math.hypot(nagi.x - p.x, nagi.z - p.z);
     if (away > cfg.lost || this.stuck > 6 || p.y < nagi.y - 40) {
@@ -174,12 +229,19 @@ export class Mogu {
     const goal = this.goal === 'refill' ? this.water : nagi;
     this.target.set(goal.x - p.x, 0, goal.z - p.z);
     const dist = this.target.length();
+    // Chamado, ele para mais perto dela e não espera ela se afastar para sair do lugar
+    const near = this.called > 0 ? cfg.callNear : cfg.near;
+    const far = this.called > 0 ? cfg.callNear + 0.3 : cfg.far;
     if (this.goal === 'refill') this.moving = true;
-    else if (this.moving ? dist < cfg.near : dist > cfg.far) this.moving = !this.moving;
+    else if (this.moving ? dist < near : dist > far) {
+      this.moving = !this.moving;
+      if (!this.moving) this.called = 0;
+    }
     let wanted = 0;
     if (this.moving && dist > 0.05) {
       wanted = this.swimming ? cfg.swimSpeed : dist > cfg.hurry ? cfg.runSpeed : THREE.MathUtils.mapLinear(dist, cfg.near, cfg.hurry, cfg.walkSpeed, cfg.runSpeed * 0.7);
       wanted = Math.max(wanted, cfg.walkSpeed);
+      if (this.called > 0 && !this.swimming && dist > 2.5) wanted = cfg.runSpeed;
       // Prato seco: fraco. Na água ele é ele mesmo de novo.
       if (!wet && this.dish < 0.05) wanted *= cfg.drySlow;
     }
@@ -197,9 +259,12 @@ export class Mogu {
       this.facing += THREE.MathUtils.clamp(turn * (1 - Math.exp(-dt * 9)), -7 * dt, 7 * dt);
     } else {
       this.prevFacing = this.facing;
-      // Parado de costas para ela: vira o corpo; o resto fica por conta da cabeça
-      const turn = angleDiff(this.facing, Math.atan2(nagi.x - p.x, nagi.z - p.z));
-      if (Math.abs(turn) > 70 * DEG) this.facing += THREE.MathUtils.clamp(turn, -2.5 * dt, 2.5 * dt);
+      // Parado de costas para ela: vira o corpo; o resto fica por conta da cabeça.
+      // Num gesto dirigido a alguém (reverência, apontar), vira de frente para quem é
+      const facing = this.acting !== null && FACING_ACTS.has(this.acting);
+      const to = facing && this.actTarget ? this.actTarget : nagi;
+      const turn = angleDiff(this.facing, Math.atan2(to.x - p.x, to.z - p.z));
+      if (Math.abs(turn) > (facing ? 6 : 70) * DEG) this.facing += THREE.MathUtils.clamp(turn, -(facing ? 5 : 2.5) * dt, (facing ? 5 : 2.5) * dt);
     }
     this.velocity.x = Math.sin(this.facing) * this.speed;
     this.velocity.z = Math.cos(this.facing) * this.speed;
@@ -259,17 +324,36 @@ export class Mogu {
     const to = angleDiff(o.rotation.y, Math.atan2(nagi.x - o.position.x, nagi.z - o.position.z));
     const near = Math.hypot(nagi.x - o.position.x, nagi.z - o.position.z) < 12;
     this.lookYaw += ((near ? THREE.MathUtils.clamp(to / DEG, -65, 65) : 0) - this.lookYaw) * (1 - Math.exp(-frameDt * 5));
-    pose.headYaw = this.lookYaw;
+    // O gesto: some com ele andando ou nadando, para não brigar com as pernas e as braçadas
+    const g = this.acting ? sampleGesture(this.acting, this.actTime, this.gesture) : sampleGesture('nod', -1, this.gesture);
+    const fade = (1 - pose.move) * (1 - s);
+    let yaw = this.lookYaw + (g.headYaw - this.lookYaw) * g.look * fade;
+    if (this.actTarget && g.toTarget > 0) {
+      const aim = angleDiff(o.rotation.y, Math.atan2(this.actTarget.x - o.position.x, this.actTarget.z - o.position.z));
+      yaw += (THREE.MathUtils.clamp(aim / DEG, -75, 75) - yaw) * g.toTarget * fade;
+    }
+    pose.headYaw = yaw;
     // Ela é alta: de perto ele olha para cima
-    pose.headPitch = near && !this.swimming ? -14 : 0;
+    this.lookUp += ((near && !this.swimming ? -14 : 0) - this.lookUp) * k;
+    pose.headPitch = this.lookUp + g.headPitch * fade;
+    pose.bow = g.bow * fade;
     poseBiped(this.figure, { ...STYLE, stride }, pose);
+    if (fade > 0.001 && this.acting) {
+      const b = this.figure.bones;
+      b.upperArm_L.quaternion.premultiply(qz.setFromAxisAngle(AXIS_Z, g.armL[1] * fade * DEG).multiply(qx.setFromAxisAngle(AXIS_X, g.armL[0] * fade * DEG)));
+      b.upperArm_R.quaternion.premultiply(qz.setFromAxisAngle(AXIS_Z, g.armR[1] * fade * DEG).multiply(qx.setFromAxisAngle(AXIS_X, g.armR[0] * fade * DEG)));
+      b.forearm_L.quaternion.multiply(qx.setFromAxisAngle(AXIS_X, g.foreL * fade * DEG));
+      b.forearm_R.quaternion.multiply(qx.setFromAxisAngle(AXIS_X, g.foreR * fade * DEG));
+      b.spine.quaternion.multiply(qx.setFromAxisAngle(AXIS_X, g.lean * fade * DEG));
+      b.head.quaternion.premultiply(qz.setFromAxisAngle(AXIS_Z, g.headRoll * fade * DEG));
+    }
 
     // Nadando o corpo deita, girando em torno do peito, e sobe e desce com a braçada
     const fig = this.figure.object;
     const pivot = this.figure.rest.hips.y + 0.14;
     const pitch = s * 62 * DEG;
     fig.rotation.x = pitch;
-    fig.position.set(0, pivot - pivot * Math.cos(pitch) + s * 0.02 * Math.sin(pose.stroke), -pivot * Math.sin(pitch) * 0.5);
+    fig.position.set(0, pivot - pivot * Math.cos(pitch) + s * 0.02 * Math.sin(pose.stroke) + g.hop * (1 - pose.move), -pivot * Math.sin(pitch) * 0.5);
 
     // A água do prato: o disco encolhe conforme seca, e some com o prato vazio
     const dish = this.figure.bones.dish;

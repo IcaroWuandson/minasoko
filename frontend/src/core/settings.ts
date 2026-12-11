@@ -33,6 +33,8 @@ export interface Settings {
     master: number;
     music: number;
     sfx: number;
+    /** As falas da Nagi escritas na base da tela. */
+    subtitles: boolean;
   };
   bindings: Bindings;
 }
@@ -68,7 +70,7 @@ export function createDefaults(pixelRatio = 1): Settings {
       showFps: false,
     },
     camera: { mouseSensitivity: 1, stickSensitivity: 1, invertY: false, fov: 60 },
-    audio: { master: 1, music: 0.8, sfx: 1 },
+    audio: { master: 1, music: 0.8, sfx: 1, subtitles: true },
     bindings: { ...DEFAULT_BINDINGS },
   };
 }
@@ -102,6 +104,8 @@ export function sanitize(raw: unknown, defaults: Settings): Settings {
   if (g && typeof g.showFps === 'boolean') out.graphics.showFps = g.showFps;
   const c = r.camera as Record<string, unknown> | undefined;
   if (c && typeof c.invertY === 'boolean') out.camera.invertY = c.invertY;
+  const a = r.audio as Record<string, unknown> | undefined;
+  if (a && typeof a.subtitles === 'boolean') out.audio.subtitles = a.subtitles;
   if (validBindings(r.bindings)) {
     // Copia só as ações conhecidas, na ordem dos padrões
     for (const a of Object.keys(out.bindings) as (keyof Bindings)[]) out.bindings[a] = r.bindings[a];
