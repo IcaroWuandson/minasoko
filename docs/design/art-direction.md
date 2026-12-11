@@ -115,9 +115,12 @@ Luz e hora do dia:
 | Garça-branca | aguardando aprovação | [modelo](../previews/bird-heron.png), [no mundo](../previews/world-birds.png) |
 | Pardal | aguardando aprovação | [modelo](../previews/bird-sparrow.png), [no mundo](../previews/world-birds.png) |
 | Milhafre (*tobi*) | aguardando aprovação | [modelo](../previews/bird-kite.png), [no mundo](../previews/world-birds.png) |
+| Cervo (*shika*) | aguardando aprovação | [modelo](../previews/animal-deer.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
+| Raposa (*kitsune*) | aguardando aprovação | [modelo](../previews/animal-fox.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
+| Tanuki | aguardando aprovação | [modelo](../previews/animal-tanuki.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
+| Javali (*inoshishi*) | aguardando aprovação | [modelo](../previews/animal-boar.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
 
-Próximos, nesta ordem: animais → refazer Mogu e
-inimigos.
+Próximos, nesta ordem: refazer Mogu e inimigos. As carpas do lago ficam para um lote próprio.
 
 ### Terreno e água (como é feito)
 
