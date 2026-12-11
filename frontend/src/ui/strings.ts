@@ -60,6 +60,8 @@ export const text = {
     resolution: 'Resolução interna',
     shadows: 'Sombras',
     shadowOptions: { off: 'Desligadas', low: 'Baixas', high: 'Altas' },
+    grass: 'Grama',
+    grassOptions: { off: 'Desligada', low: 'Rala', high: 'Cheia' },
     viewDistance: 'Distância de visão',
     mouseSensitivity: 'Sensibilidade do mouse',
     stickSensitivity: 'Sensibilidade do analógico',

@@ -3,6 +3,8 @@ import type { Score } from '../../core/generative-music';
 import type { DistantBackdropOptions } from '../../render/distant-backdrop';
 import type { RetroWaterOptions } from '../../render/retro-water';
 import type { ScatterOptions } from '../forest';
+import type { GrassScatterOptions } from '../grass';
+import type { RockScatterOptions } from '../rocks';
 import type { GroundLook } from '../terrain-mesh';
 import type { HeightFn } from '../terrain';
 import type { Site } from '../village-layout';
@@ -98,6 +100,10 @@ export interface MapDefinition {
   /** O que este mapa tem de diferente no chão, nas árvores, no horizonte, na música e no vento. */
   ground?: GroundLook;
   trees?: Pick<ScatterOptions, 'density' | 'coastal' | 'treeline' | 'salt' | 'species' | 'local'>;
+  /** Pedras: quantidade e sorteio. Sem isto, as de Minasoko. */
+  rocks?: Pick<RockScatterOptions, 'density' | 'salt'>;
+  /** Grama e capim alto: quantidade e sorteio. A cor segue `ground.tint`. */
+  grass?: Pick<GrassScatterOptions, 'density' | 'tall' | 'salt'>;
   backdrop?: Omit<DistantBackdropOptions, 'haze' | 'sunDir'>;
   score?: Score;
   /** Força do som do vento (0 a 1). */
