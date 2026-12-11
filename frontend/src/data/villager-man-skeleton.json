@@ -1,0 +1,165 @@
+{
+  "generatedBy": "tools/blender/build-villager-man.py",
+  "measures": {
+    "height": 1.691,
+    "body": 1.65,
+    "eyes": 1.524,
+    "grip": 0.069,
+    "shoulder": 0.183
+  },
+  "bones": [
+    {
+      "name": "hips",
+      "parent": null,
+      "position": [
+        0.0,
+        0.92799,
+        0.0
+      ]
+    },
+    {
+      "name": "spine",
+      "parent": "hips",
+      "position": [
+        0.0,
+        0.08347,
+        0.0
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "spine",
+      "position": [
+        0.0,
+        0.1473,
+        0.0
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "position": [
+        0.0,
+        0.25532,
+        0.0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.05892,
+        0.0
+      ]
+    },
+    {
+      "name": "upperArm_L",
+      "parent": "chest",
+      "position": [
+        0.18265,
+        0.20622,
+        0.0
+      ]
+    },
+    {
+      "name": "forearm_L",
+      "parent": "upperArm_L",
+      "position": [
+        0.0,
+        -0.27005,
+        0.0
+      ]
+    },
+    {
+      "name": "hand_L",
+      "parent": "forearm_L",
+      "position": [
+        0.0,
+        -0.24059,
+        0.0
+      ]
+    },
+    {
+      "name": "thigh_L",
+      "parent": "hips",
+      "position": [
+        0.08838,
+        -0.03928,
+        0.0
+      ]
+    },
+    {
+      "name": "shin_L",
+      "parent": "thigh_L",
+      "position": [
+        0.0,
+        -0.41244,
+        0.0
+      ]
+    },
+    {
+      "name": "foot_L",
+      "parent": "shin_L",
+      "position": [
+        0.0,
+        -0.40262,
+        0.0
+      ]
+    },
+    {
+      "name": "upperArm_R",
+      "parent": "chest",
+      "position": [
+        -0.18265,
+        0.20622,
+        0.0
+      ]
+    },
+    {
+      "name": "forearm_R",
+      "parent": "upperArm_R",
+      "position": [
+        0.0,
+        -0.27005,
+        0.0
+      ]
+    },
+    {
+      "name": "hand_R",
+      "parent": "forearm_R",
+      "position": [
+        0.0,
+        -0.24059,
+        0.0
+      ]
+    },
+    {
+      "name": "thigh_R",
+      "parent": "hips",
+      "position": [
+        -0.08838,
+        -0.03928,
+        0.0
+      ]
+    },
+    {
+      "name": "shin_R",
+      "parent": "thigh_R",
+      "position": [
+        0.0,
+        -0.41244,
+        0.0
+      ]
+    },
+    {
+      "name": "foot_R",
+      "parent": "shin_R",
+      "position": [
+        0.0,
+        -0.40262,
+        0.0
+      ]
+    }
+  ]
+}

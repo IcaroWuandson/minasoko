@@ -101,6 +101,36 @@ Educado ao extremo, curioso sobre humanos, medroso em terra seca.
 - **Abade do templo afundado**: chefe da primeira dungeon. Ficou no templo quando a água subiu e foi
   transformado pelo rio.
 
+## Aldeões de Minasoko
+
+Gente comum, sem nome e sem fala, que dá vida ao espaço entre as casas. São dois modelos, um
+lavrador e uma aldeã, com pequenas variações de tom de roupa e de altura. Não lutam nem fogem:
+quando a Nagi chega perto, param o que estão fazendo, acompanham-na com a cabeça e cumprimentam
+com uma reverência curta.
+
+- **Lavrador**: kosode curto índigo desbotado, calça justa, faixa de pano na testa e cabelo num nó.
+- **Aldeã**: kosode castanho arregaçado até o joelho, avental, mangas presas por um cordão, perneiras
+  e lenço índigo no cabelo.
+
+O que cada um faz (dez pessoas, em `frontend/src/world/maps/minasoko-villagers.ts`):
+
+| Onde | Quem | O que faz |
+| --- | --- | --- |
+| Casa do norte | aldeã | varre o quintal, entre a fachada e a cerca |
+| Casa do norte | aldeã | ajeita os feixes no varal de arroz |
+| Poço da praça | aldeã | puxa a corda do poço, com o balde ao lado |
+| Armazém e praça | lavrador | leva fardos de arroz do armazém até a carroça, um por vez, no ombro |
+| Rua da vila | aldeã | anda entre a rua e a trilha da casa do norte, com o balde na mão |
+| Casa da estrada | lavrador | capina ao lado do monte de feno |
+| Pescadores | lavrador | remenda a rede no varal |
+| Casa de chá | lavrador | descansa sentado no banco da frente |
+| Hospedaria | aldeã | varre a frente da casa |
+| Rua do pouso | lavrador | anda de uma ponta à outra, com paradas |
+
+Quem trabalha parado alterna trabalho e descanso; a ferramenta fica em pé, apoiada no chão, enquanto
+descansa. Iwane e Homura ainda não têm aldeões. Conversa, tecla de interagir e o papel deles na
+furtividade (testemunhas) ficam para depois.
+
 ## NPCs da Vila das Palafitas
 
 - **Barqueira velha**: transporte entre regiões e dicas sobre a maré.
