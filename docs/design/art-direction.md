@@ -125,6 +125,8 @@ Luz e hora do dia:
 | Soldado Kurozumi (*ashigaru*) | aguardando aprovação | [modelo](../previews/kurozumi-soldier.png), [no mundo](../previews/world-kurozumi-soldier.png) |
 | Funayūrei (Afogado) | aguardando aprovação | [modelo](../previews/funayurei.png), [no mundo](../previews/world-funayurei.png) |
 | Nure-onna (Afogada) | aguardando aprovação | [modelo](../previews/nure-onna.png), [no mundo](../previews/world-nure-onna.png) |
+| Aldeão (lavrador) | aguardando aprovação | [modelo](../previews/villager-man.png), [no mundo](../previews/world-villagers.png) |
+| Aldeã | aguardando aprovação | [modelo](../previews/villager-woman.png), [no mundo](../previews/world-villagers.png) |
 
 Próximos: as carpas do lago, num lote próprio. Os inimigos por enquanto só fazem ronda e guarda; visão, suspeita e combate entram com as mecânicas de furtividade.
 
