@@ -34,12 +34,29 @@ Minasoko desce das montanhas até o mar:
 - **Litoral e mar** (extremo sul): praias, rochedos, vilas de pescadores, porto. O mar é a saída
   da província e o caminho dos contrabandistas.
 
-O primeiro recorte jogável (`?scene=world`) é um vale do litoral: colinas verdes baixas em volta,
-um lago, uma vila de casas de palha entre o lago e a praia (com armazém, poço, torre de vigia, um
-portão na estrada e, na ponta oeste, a casa murada do chefe), a oficina do ferreiro fora do portão,
-e um santuário vermelho com pagode e torre do sino no morro a leste, no fim de um caminho marcado
-por torii e lanternas de pedra. As montanhas de verdade ficam longe: delas só se vê um monte nevado
-no horizonte.
+O primeiro recorte jogável (`?scene=world`) é **Minasoko, o mapa principal**: um vale do litoral de
+fundo quase plano, fechado por colinas verdes baixas só na borda, com o mar ao sul. As montanhas de
+verdade ficam longe: delas só se vê um monte nevado no horizonte. O vale é arrumado em bairros,
+ligados por caminhos de terra batida ([planta](../previews/world-map.png),
+[vista aérea](../previews/world-main-map.png)):
+
+- **Vila** (centro-sul): casas de palha em volta da praça do poço, armazém, portão na saída leste.
+- **Pescadores** (praia oeste): cabana, píer e barco; perto, o celeiro, a torre de vigia e, na ponta
+  oeste, a casa murada do chefe.
+- **Oficinas** (fora do portão): a ferraria e o forno.
+- **Morro sagrado** (leste): o torii no pé do morro, colado na rua da vila, e uma rampa até o pátio
+  do santuário; do lado do lago sobe-se pelo portão do templo. No alto, quase no mesmo plano, o
+  salão, o pagode e a torre do sino.
+- **Margem do lago**: o moinho com a roda na água (sul), o quiosque (norte) e a casa de chá na
+  estrada.
+- **Pouso do norte**: uma rua com hospedaria, loja, salão de treino, estábulo, casa de banho e casa
+  geminada, antes do portão que leva a Iwane.
+- **Forte** (colina a nordeste): muralha com portão ao sul, duas torres e a torre principal.
+
+A **estrada** liga a praça da vila ao portão do norte pela margem leste do lago; dela saem as
+trilhas de cada bairro, e a **volta do lago** fecha o circuito pelo oeste, passando pelo
+acampamento. Os caminhos serpenteiam de leve e têm borda irregular (não são avenidas); onde o
+relevo é íngreme, viram rampa.
 
 ## A regra do mundo: a maré
 
