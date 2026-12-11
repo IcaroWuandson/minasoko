@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BIPED_BONES } from '../src/characters/figure';
 import { MOGU_SKELETON, Mogu, moguConfig } from '../src/companion/mogu';
+import { GESTURE_TIME } from '../src/companion/mogu-gestures';
+import type { MoguAct } from '../src/companion/bond-director';
 import { Physics } from '../src/core/physics';
 import { PHYSICS_STEP } from '../src/data/config';
 import { MoguPeek } from '../src/title/mogu-peek';
@@ -200,6 +202,67 @@ describe('Mogu no recorte de mundo', () => {
     expect(mogu.goal).toBe('follow');
     expect(mogu.dish).toBeGreaterThan(0.8);
     expect(away()).toBeLessThan(moguConfig.far + 0.2);
+  });
+
+  it('reverência: curva-se de frente para ela e derrama parte do prato', () => {
+    run(2);
+    mogu.dish = 1;
+    const before = mogu.dish;
+    mogu.play('bow');
+    let deepest = 0;
+    run(GESTURE_TIME.bow + 0.2, () => {
+      deepest = Math.max(deepest, 2 * Math.acos(Math.min(1, Math.abs(mogu.figure.bones.spine.quaternion.w))));
+    });
+    expect(mogu.act).toBeNull();
+    expect(THREE.MathUtils.radToDeg(deepest)).toBeGreaterThan(20);
+    expect(before - mogu.dish).toBeGreaterThan(moguConfig.bowSpill * 0.9);
+    expect(before - mogu.dish).toBeLessThan(moguConfig.bowSpill + 0.05);
+    // De frente para ela
+    const to = Math.atan2(nagi.x - mogu.feet.x, nagi.z - mogu.feet.z);
+    expect(Math.abs(Math.atan2(Math.sin(to - mogu.facing), Math.cos(to - mogu.facing)))).toBeLessThan(0.3);
+  });
+
+  it('apontar: vira o corpo para o alvo e estica o braço', () => {
+    run(1);
+    const target = new THREE.Vector3(mogu.feet.x - 6, mogu.feet.y, mogu.feet.z + 6);
+    mogu.play('point', target);
+    run(1.2);
+    const to = Math.atan2(target.x - mogu.feet.x, target.z - mogu.feet.z);
+    expect(Math.abs(Math.atan2(Math.sin(to - mogu.facing), Math.cos(to - mogu.facing)))).toBeLessThan(0.3);
+    const arm = mogu.figure.bones.upperArm_R.quaternion;
+    expect(THREE.MathUtils.radToDeg(2 * Math.acos(Math.abs(arm.w)))).toBeGreaterThan(60);
+    run(GESTURE_TIME.point);
+  });
+
+  it('todos os gestos, um depois do outro, e largados no meio quando ela sai andando', () => {
+    for (const act of Object.keys(GESTURE_TIME) as MoguAct[]) {
+      mogu.play(act);
+      run(GESTURE_TIME[act] + 0.3);
+      expect(mogu.act, act).toBeNull();
+    }
+    // No meio de um gesto ela vai embora: ele larga e segue
+    const from = nagi.clone();
+    mogu.play('coverHead');
+    run(0.6);
+    nagiAt(from.x + 9, from.z);
+    run(6);
+    expect(away()).toBeLessThan(moguConfig.far + 0.2);
+    nagiAt(from.x, from.z);
+    run(6);
+  });
+
+  it('chamado: vem correndo e para mais perto do que de costume', () => {
+    const from = nagi.clone();
+    nagiAt(mogu.feet.x + 2.6, mogu.feet.z);
+    run(3);
+    // A esta distância ele ficaria onde está
+    const idle = away();
+    expect(idle).toBeGreaterThan(moguConfig.callNear + 0.4);
+    mogu.come();
+    run(3);
+    expect(away()).toBeLessThan(moguConfig.callNear + 0.35);
+    nagiAt(from.x, from.z);
+    run(5);
   });
 
   it('nenhuma troca de pose estala', () => {

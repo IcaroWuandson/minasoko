@@ -98,6 +98,12 @@ describe('configurações', () => {
     store.update('camera', { invertY: true, fov: 75 });
     store.update('bindings', rebind(store.value.bindings, 'roll', 'KeyL'));
     expect(calls).toBe(2);
+    // Legendas: ligadas de fábrica, e a escolha fica salva
+    expect(store.value.audio.subtitles).toBe(true);
+    store.update('audio', { subtitles: false });
+    expect(new SettingsStore(storage).value.audio.subtitles).toBe(false);
+    store.update('audio', { subtitles: true });
+    calls = 2;
 
     const again = new SettingsStore(storage);
     expect(again.value.camera.invertY).toBe(true);
