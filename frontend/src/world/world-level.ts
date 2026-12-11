@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import type GUI from 'lil-gui';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Assets } from '../core/assets';
-import type { Physics, RAPIER } from '../core/physics';
+import { RAPIER, type Physics } from '../core/physics';
 import type { GrassDensity } from '../core/settings';
 import { disposeObject } from '../render/dispose';
 import { RetroSky } from '../render/retro-sky';
 import { RetroWater } from '../render/retro-water';
 import { wind } from '../render/wind';
+import { Birds, loadBirdModels, type BirdModels } from '../wildlife/birds';
 import { Forest, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
 import { GRASS_MODEL_URL, Grass, scatterGrass } from './grass';
 import type { Level } from './level';
@@ -129,6 +130,12 @@ export function worldWaterDepth(terrain: Terrain, x: number, y: number, z: numbe
   return waterDepth(MINASOKO.waters, null, terrain, x, y, z);
 }
 
+/** Altura do que houver em (x, z) visto de cima (telhado, pedra, chão); `null` fora de tudo. */
+export function topAt(physics: Physics, x: number, z: number): number | null {
+  const hit = physics.world.castRay(new RAPIER.Ray({ x, y: 400, z }, { x: 0, y: -1, z: 0 }), 800, true);
+  return hit ? 400 - hit.timeOfImpact : null;
+}
+
 const scratchColor = new THREE.Color();
 
 /**
@@ -145,6 +152,7 @@ export class WorldLevel implements Level {
   readonly waters: RetroWater[];
   private readonly ground: WorldGround;
   private readonly grass: Grass;
+  readonly birds: Birds;
   private readonly sky: RetroSky;
   private readonly sun: THREE.DirectionalLight;
   private readonly ambient: THREE.HemisphereLight;
@@ -156,10 +164,11 @@ export class WorldLevel implements Level {
   private duskAmount = 0;
   private readonly focus = new THREE.Vector3();
   private readonly forward = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
 
   static async load(def: MapDefinition, physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
     const names = [...new Set(def.sites.flatMap((s) => s.pieces.map((p) => p.model)))];
-    const [textures, trees, rocks, grass, ...models] = await Promise.all([
+    const [textures, trees, rocks, grass, birds, ...models] = await Promise.all([
       loadTerrainTextures(),
       loadTreeModels((url) => assets.loadGLTF(url)),
       loadRockModels((url) => assets.loadGLTF(url)),
@@ -167,6 +176,7 @@ export class WorldLevel implements Level {
         console.warn('A grama não carregou', err);
         return null;
       }),
+      loadBirdModels((url) => assets.loadGLTF(url)),
       // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
       ...names.map((name) =>
         loadBuilding(assets, name).catch((err) => {
@@ -175,7 +185,7 @@ export class WorldLevel implements Level {
         }),
       ),
     ]);
-    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass);
+    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds);
   }
 
   constructor(
@@ -187,6 +197,7 @@ export class WorldLevel implements Level {
     buildings: BuildingModel[] = [],
     rocks: RockModels = {},
     grass: GLTF | null = null,
+    birds: BirdModels = {},
   ) {
     const day = def.mood.day;
     // Tudo o que este construtor põe na física é deste mapa, e sai junto com ele
@@ -247,6 +258,16 @@ export class WorldLevel implements Level {
     }
     this.colliders = physics.collidersSince(mark);
 
+    this.birds = new Birds(birds, {
+      terrain: this.terrain,
+      waterDepth: (x, y, z) => waterDepth(def.waters, ground.waterMasks, this.terrain, x, y, z),
+      sites: def.sites,
+      boulders: ground.rocks.filter((r) => r.kind === 'boulder'),
+      topAt: (x, z) => topAt(physics, x, z),
+      ...def.birds,
+    });
+    this.root.add(this.birds.object);
+
     this.backdrop = new DistantBackdrop({ ...def.backdrop, haze: day.fog, sunDir: day.sunDir });
     this.root.add(this.backdrop.object);
 
@@ -290,9 +311,12 @@ export class WorldLevel implements Level {
     this.debugFolder = null;
   }
 
-  sync(): void {}
+  sync(): void {
+    // Os pousos são achados por raio, e a física só responde a raios depois de um passo
+    this.birds.settle();
+  }
 
-  update(_frameDt: number, time: number, camera: THREE.Camera): void {
+  update(frameDt: number, time: number, camera: THREE.Camera, player?: THREE.Vector3): void {
     wind.uWindTime.value = time;
     for (const water of this.waters) water.update(time);
     this.sky.update(time, camera);
@@ -301,6 +325,7 @@ export class WorldLevel implements Level {
     camera.getWorldDirection(this.forward);
     camera.getWorldPosition(this.focus).addScaledVector(this.forward, 12);
     this.aimSun(this.focus);
+    this.birds.update(frameDt, time, player ?? null, camera.getWorldPosition(this.eye));
   }
 
   /** Opção "Grama" das configurações. */
