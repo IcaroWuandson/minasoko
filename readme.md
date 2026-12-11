@@ -126,7 +126,7 @@ Cada modelo é um script em `tools/blender/build-<modelo>.py`, que roda sem abri
 | Arquivo | Para quê |
 |---|---|
 | `assets-src/<modelo>.blend` | abrir no Blender e conferir (não salve por cima: o script recria) |
-| `docs/previews/<modelo>.png` | imagem de prévia para aprovação |
+| `docs/previews/<modelo>.png` | imagem de prévia para aprovação (local, fora do git) |
 | `frontend/public/assets/textures/` | texturas que se repetem (ex.: `terrain-textures` gera as do chão) |
 | `frontend/public/assets/models/<modelo>.glb` | o que o jogo carrega |
 

@@ -11,3 +11,9 @@ backend/data/
 # gerados pelo Python e pelo Blender
 __pycache__/
 *.blend1
+# prévias de aprovação: geradas localmente pelos scripts do Blender, só as principais ficam no git
+docs/previews/*
+!docs/previews/title-tour.png
+!docs/previews/world-main-map.png
+!docs/previews/world-map.png
+!docs/previews/bond-gestures.png
