@@ -44,3 +44,21 @@ def local_positions(bones):
         p = Vector(pos) - absolute[parent] if parent else Vector(pos)
         out.append({'name': name, 'parent': parent, 'position': [round(c, 5) for c in p]})
     return out
+
+
+def pose(arm_obj, rotations):
+    """
+    Gira ossos para conferir a pele numa prévia. `rotations`: {osso: (x, y, z)} em graus, nos eixos
+    do jogo (x levanta e baixa, y vira, z inclina), aplicados nessa ordem.
+    """
+    import math
+
+    from mathutils import Quaternion
+
+    for name, (rx, ry, rz) in rotations.items():
+        q = Quaternion((0, 0, 1), math.radians(rz)) @ Quaternion((0, 1, 0), math.radians(ry)) @ Quaternion((1, 0, 0), math.radians(rx))
+        q = Quaternion((q.w, q.x, -q.z, q.y))  # eixos do jogo -> eixos do Blender
+        bone = arm_obj.pose.bones[name]
+        rest = arm_obj.data.bones[name].matrix_local.to_quaternion()
+        bone.rotation_mode = 'QUATERNION'
+        bone.rotation_quaternion = rest.inverted() @ q @ rest

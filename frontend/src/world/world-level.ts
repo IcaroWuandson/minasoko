@@ -8,11 +8,12 @@ import { disposeObject } from '../render/dispose';
 import { RetroSky } from '../render/retro-sky';
 import { RetroWater } from '../render/retro-water';
 import { wind } from '../render/wind';
+import { Animals, loadAnimalModels, type AnimalModels, type Obstacle } from '../wildlife/animals';
 import { Birds, loadBirdModels, type BirdModels } from '../wildlife/birds';
-import { Forest, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
+import { Forest, TREE_SPECIES, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
 import { GRASS_MODEL_URL, Grass, scatterGrass } from './grass';
 import type { Level } from './level';
-import { Rocks, addRockColliders, loadRockModels, scatterRocks, type RockModels, type RockSpot } from './rocks';
+import { Rocks, addRockColliders, loadRockModels, rockShape, scatterRocks, type RockModels, type RockSpot } from './rocks';
 import type { MapDefinition, WaterBody } from './maps/map-definition';
 import { MINASOKO } from './maps/minasoko';
 import { Terrain } from './terrain';
@@ -136,6 +137,14 @@ export function topAt(physics: Physics, x: number, z: number): number | null {
   return hit ? 400 - hit.timeOfImpact : null;
 }
 
+/** Troncos e pedras que bloqueiam, como círculos no chão: o que os animais contornam. */
+export function groundObstacles(ground: WorldGround): { trees: Obstacle[]; rocks: Obstacle[] } {
+  return {
+    trees: ground.trees.map((t) => ({ x: t.x, z: t.z, radius: TREE_SPECIES[t.species].trunk.radius * t.scale })),
+    rocks: ground.rocks.filter((r) => rockShape(r).hulls.length > 0).map((r) => ({ x: r.x, z: r.z, radius: rockShape(r).radius * r.scale })),
+  };
+}
+
 const scratchColor = new THREE.Color();
 
 /**
@@ -153,6 +162,7 @@ export class WorldLevel implements Level {
   private readonly ground: WorldGround;
   private readonly grass: Grass;
   readonly birds: Birds;
+  readonly animals: Animals;
   private readonly sky: RetroSky;
   private readonly sun: THREE.DirectionalLight;
   private readonly ambient: THREE.HemisphereLight;
@@ -168,7 +178,7 @@ export class WorldLevel implements Level {
 
   static async load(def: MapDefinition, physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
     const names = [...new Set(def.sites.flatMap((s) => s.pieces.map((p) => p.model)))];
-    const [textures, trees, rocks, grass, birds, ...models] = await Promise.all([
+    const [textures, trees, rocks, grass, birds, animals, ...models] = await Promise.all([
       loadTerrainTextures(),
       loadTreeModels((url) => assets.loadGLTF(url)),
       loadRockModels((url) => assets.loadGLTF(url)),
@@ -177,6 +187,7 @@ export class WorldLevel implements Level {
         return null;
       }),
       loadBirdModels((url) => assets.loadGLTF(url)),
+      loadAnimalModels((url) => assets.loadGLTF(url)),
       // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
       ...names.map((name) =>
         loadBuilding(assets, name).catch((err) => {
@@ -185,7 +196,7 @@ export class WorldLevel implements Level {
         }),
       ),
     ]);
-    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds);
+    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds, animals);
   }
 
   constructor(
@@ -198,6 +209,7 @@ export class WorldLevel implements Level {
     rocks: RockModels = {},
     grass: GLTF | null = null,
     birds: BirdModels = {},
+    animals: AnimalModels = {},
   ) {
     const day = def.mood.day;
     // Tudo o que este construtor põe na física é deste mapa, e sai junto com ele
@@ -268,6 +280,17 @@ export class WorldLevel implements Level {
     });
     this.root.add(this.birds.object);
 
+    this.animals = new Animals(animals, {
+      terrain: this.terrain,
+      waterDepth: (x, y, z) => waterDepth(def.waters, ground.waterMasks, this.terrain, x, y, z),
+      sites: def.sites,
+      ...groundObstacles(ground),
+      seaLevel: def.seaLevel,
+      avoid: [{ x: this.spawn.x, z: this.spawn.z, radius: 30 }],
+      ...def.animals,
+    });
+    this.root.add(this.animals.object);
+
     this.backdrop = new DistantBackdrop({ ...def.backdrop, haze: day.fog, sunDir: day.sunDir });
     this.root.add(this.backdrop.object);
 
@@ -326,6 +349,7 @@ export class WorldLevel implements Level {
     camera.getWorldPosition(this.focus).addScaledVector(this.forward, 12);
     this.aimSun(this.focus);
     this.birds.update(frameDt, time, player ?? null, camera.getWorldPosition(this.eye));
+    this.animals.update(frameDt, time, player ?? null, this.eye);
   }
 
   /** Opção "Grama" das configurações. */

@@ -1,0 +1,141 @@
+{
+  "generatedBy": "tools/blender/build-animal-tanuki.py",
+  "measures": {
+    "length": 0.55,
+    "shoulder": 0.262,
+    "height": 0.274,
+    "width": 0.224,
+    "foreUpper": 0.09,
+    "foreLower": 0.06,
+    "hindUpper": 0.095,
+    "hindLower": 0.065
+  },
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hips",
+      "parent": "root",
+      "position": [
+        0.0,
+        0.16,
+        -0.13
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "hips",
+      "position": [
+        0.0,
+        -0.01,
+        0.24
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "position": [
+        0.0,
+        0.026,
+        0.01
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.022,
+        0.088
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "hips",
+      "position": [
+        0.0,
+        0.03,
+        -0.065
+      ]
+    },
+    {
+      "name": "foreleg_L",
+      "parent": "chest",
+      "position": [
+        0.062,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "forefoot_L",
+      "parent": "foreleg_L",
+      "position": [
+        0.0,
+        -0.09,
+        0.004
+      ]
+    },
+    {
+      "name": "foreleg_R",
+      "parent": "chest",
+      "position": [
+        -0.062,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "forefoot_R",
+      "parent": "foreleg_R",
+      "position": [
+        0.0,
+        -0.09,
+        0.004
+      ]
+    },
+    {
+      "name": "hindleg_L",
+      "parent": "hips",
+      "position": [
+        0.066,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hindfoot_L",
+      "parent": "hindleg_L",
+      "position": [
+        0.0,
+        -0.095,
+        -0.02
+      ]
+    },
+    {
+      "name": "hindleg_R",
+      "parent": "hips",
+      "position": [
+        -0.066,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hindfoot_R",
+      "parent": "hindleg_R",
+      "position": [
+        0.0,
+        -0.095,
+        -0.02
+      ]
+    }
+  ]
+}
