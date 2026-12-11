@@ -47,6 +47,7 @@ describe('terreno', () => {
       const x = -120 + ((i * 37.31) % 240);
       const z = -120 + ((i * 91.77) % 240);
       if (ground.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 1)) continue; // o raio pararia no tronco
+      if (ground.rocks.some((r) => Math.hypot(r.x - x, r.z - z) < 4)) continue; // ou numa pedra
       const hit = sim.physics.world.castRay(new RAPIER.Ray({ x, y: 200, z }, { x: 0, y: -1, z: 0 }), 400, true, undefined, undefined, sim.player.collider);
       worst = Math.max(worst, Math.abs(200 - hit!.timeOfImpact - ground.terrain.heightAt(x, z)));
     }

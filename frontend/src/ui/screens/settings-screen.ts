@@ -1,4 +1,4 @@
-import { SETTINGS_RANGE, type Settings, type SettingsSection, type SettingsStore, type ShadowQuality } from '../../core/settings';
+import { SETTINGS_RANGE, type GrassDensity, type Settings, type SettingsSection, type SettingsStore, type ShadowQuality } from '../../core/settings';
 import { BIND_ACTIONS, canBind, labelFor, rebind, type BindAction } from '../../data/bindings';
 import { FocusList, type NavCommand } from '../menu-nav';
 import { actionLabels, text } from '../strings';
@@ -166,6 +166,13 @@ export class SettingsScreen implements MenuScreen {
             (v) => t.shadowOptions[v],
             (s) => s.graphics.shadows,
             (v) => this.store.update('graphics', { shadows: v }),
+          ),
+          this.choice<GrassDensity>(
+            t.grass,
+            ['off', 'low', 'high'],
+            (v) => t.grassOptions[v],
+            (s) => s.graphics.grass,
+            (v) => this.store.update('graphics', { grass: v }),
           ),
           this.range('graphics', 'viewDistance', t.viewDistance, percent),
           this.action(t.restore, () => this.store.reset('graphics')),

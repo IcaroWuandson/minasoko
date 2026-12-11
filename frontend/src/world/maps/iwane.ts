@@ -142,6 +142,8 @@ export const IWANE: MapDefinition = {
     { id: 'norte', site: 'portão do norte', to: { map: 'homura', gate: 'sul' } },
   ],
   ground: { tint: '#e6cfa0', grassTo: 'dirt', grassKeep: 0.3 },
+  rocks: { density: 1.7, salt: 1 },
+  grass: { density: 0.8, tall: 1.4, salt: 1 },
   trees: { density: 0.45, coastal: false, treeline: 40, salt: 1 },
   backdrop: {
     ground: '#a89263',

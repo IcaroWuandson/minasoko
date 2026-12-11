@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import type GUI from 'lil-gui';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Assets } from '../core/assets';
 import type { Physics, RAPIER } from '../core/physics';
+import type { GrassDensity } from '../core/settings';
 import { disposeObject } from '../render/dispose';
 import { RetroSky } from '../render/retro-sky';
 import { RetroWater } from '../render/retro-water';
 import { wind } from '../render/wind';
 import { Forest, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
+import { GRASS_MODEL_URL, Grass, scatterGrass } from './grass';
 import type { Level } from './level';
+import { Rocks, addRockColliders, loadRockModels, scatterRocks, type RockModels, type RockSpot } from './rocks';
 import type { MapDefinition, WaterBody } from './maps/map-definition';
 import { MINASOKO } from './maps/minasoko';
 import { Terrain } from './terrain';
@@ -24,9 +28,10 @@ export interface WorldGround {
   /** Uma máscara por água do mapa, na mesma ordem de `def.waters` (ver Terrain.flood). */
   waterMasks: Uint8Array[];
   trees: TreeSpot[];
+  rocks: RockSpot[];
 }
 
-/** Monta o chão de um mapa: terreno e árvores, com os colisores. Sem `def`, o de Minasoko. */
+/** Monta o chão de um mapa: terreno, árvores e pedras, com os colisores. Sem `def`, o de Minasoko. */
 export function buildWorldGround(physics: Physics, def: MapDefinition = MINASOKO): WorldGround {
   const terrain = new Terrain(def.size, def.cells, def.heightAt);
   terrain.addCollider(physics);
@@ -41,7 +46,16 @@ export function buildWorldGround(physics: Physics, def: MapDefinition = MINASOKO
     ...def.trees,
   });
   addTreeColliders(physics, trees);
-  return { terrain, spawn, trees, waterMasks };
+  const rocks = scatterRocks(terrain, {
+    seaLevel: def.seaLevel,
+    waterDepth: (x, y, z) => waterDepth(def.waters, waterMasks, terrain, x, y, z),
+    clearings: worldClearings(spawn, def),
+    trees,
+    trailAt: def.trailAt,
+    ...def.rocks,
+  });
+  addRockColliders(physics, rocks);
+  return { terrain, spawn, trees, rocks, waterMasks };
 }
 
 /**
@@ -130,6 +144,7 @@ export class WorldLevel implements Level {
   /** Uma por água da definição, na mesma ordem. */
   readonly waters: RetroWater[];
   private readonly ground: WorldGround;
+  private readonly grass: Grass;
   private readonly sky: RetroSky;
   private readonly sun: THREE.DirectionalLight;
   private readonly ambient: THREE.HemisphereLight;
@@ -144,9 +159,14 @@ export class WorldLevel implements Level {
 
   static async load(def: MapDefinition, physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
     const names = [...new Set(def.sites.flatMap((s) => s.pieces.map((p) => p.model)))];
-    const [textures, trees, ...models] = await Promise.all([
+    const [textures, trees, rocks, grass, ...models] = await Promise.all([
       loadTerrainTextures(),
       loadTreeModels((url) => assets.loadGLTF(url)),
+      loadRockModels((url) => assets.loadGLTF(url)),
+      assets.loadGLTF(GRASS_MODEL_URL).catch((err) => {
+        console.warn('A grama não carregou', err);
+        return null;
+      }),
       // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
       ...names.map((name) =>
         loadBuilding(assets, name).catch((err) => {
@@ -155,7 +175,7 @@ export class WorldLevel implements Level {
         }),
       ),
     ]);
-    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null));
+    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass);
   }
 
   constructor(
@@ -165,6 +185,8 @@ export class WorldLevel implements Level {
     private readonly textures: TerrainTextures,
     trees: TreeModels,
     buildings: BuildingModel[] = [],
+    rocks: RockModels = {},
+    grass: GLTF | null = null,
   ) {
     const day = def.mood.day;
     // Tudo o que este construtor põe na física é deste mapa, e sai junto com ele
@@ -179,15 +201,14 @@ export class WorldLevel implements Level {
     scene.fog = this.fog;
     scene.background = new THREE.Color(day.fog);
 
-    this.root.add(
-      createTerrainMesh(this.terrain, textures, {
-        seaLevel: def.seaLevel,
-        lakes: def.waters.flatMap((w, i) => (w.muddy ? [{ mask: ground.waterMasks[i], level: w.level }] : [])),
-        yardAt: (x, z) => yardOf(def.sites, x, z),
-        trailAt: def.trailAt,
-        look: def.ground,
-      }),
-    );
+    const terrainMesh = createTerrainMesh(this.terrain, textures, {
+      seaLevel: def.seaLevel,
+      lakes: def.waters.flatMap((w, i) => (w.muddy ? [{ mask: ground.waterMasks[i], level: w.level }] : [])),
+      yardAt: (x, z) => yardOf(def.sites, x, z),
+      trailAt: def.trailAt,
+      look: def.ground,
+    });
+    this.root.add(terrainMesh);
 
     this.waters = def.waters.map(
       (w, i) => new RetroWater(this.terrain, { ...w.look, level: w.level, mask: ground.waterMasks[i], sky: w.glow ?? day.reflection }),
@@ -195,6 +216,24 @@ export class WorldLevel implements Level {
     for (const water of this.waters) this.root.add(water.mesh);
 
     this.root.add(new Forest(trees, ground.trees).object);
+    this.root.add(new Rocks(rocks, ground.rocks).object);
+
+    // Grama: nasce onde a malha do chão pinta grama (o primeiro dos quatro pesos de cada vértice)
+    const splat = terrainMesh.geometry.getAttribute('splat');
+    this.grass = new Grass(
+      grass,
+      grass
+        ? scatterGrass(this.terrain, {
+            grassWeight: (vertex) => splat.getX(vertex),
+            waterDepth: (x, y, z) => waterDepth(def.waters, ground.waterMasks, this.terrain, x, y, z),
+            sites: def.sites,
+            trailAt: def.trailAt,
+            ...def.grass,
+          })
+        : [],
+      def.ground?.tint,
+    );
+    this.root.add(this.grass.object);
 
     // Construções: cada peça no chão nivelado do seu terreno
     for (const site of def.sites) {
@@ -257,10 +296,16 @@ export class WorldLevel implements Level {
     wind.uWindTime.value = time;
     for (const water of this.waters) water.update(time);
     this.sky.update(time, camera);
+    this.grass.update(camera);
     // A sombra cobre só a região em volta de onde a câmera olha
     camera.getWorldDirection(this.forward);
     camera.getWorldPosition(this.focus).addScaledVector(this.forward, 12);
     this.aimSun(this.focus);
+  }
+
+  /** Opção "Grama" das configurações. */
+  setGrass(density: GrassDensity): void {
+    this.grass.setDensity(density);
   }
 
   waterDepthAt(x: number, y: number, z: number): number {

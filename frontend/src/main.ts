@@ -165,6 +165,7 @@ async function main(): Promise<void> {
       camera.fov = s.camera.fov;
       camera.updateProjectionMatrix();
     }
+    if (level instanceof WorldLevel) level.setGrass(s.graphics.grass);
     cam.invertY = s.camera.invertY;
     audio.setVolumes(s.audio.master, s.audio.music, s.audio.sfx);
   };

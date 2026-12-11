@@ -1,12 +1,15 @@
 import { DEFAULT_BINDINGS, validBindings, type Bindings } from '../data/bindings';
 
 export type ShadowQuality = 'off' | 'low' | 'high';
+export type GrassDensity = 'off' | 'low' | 'high';
 
 export interface Settings {
   graphics: {
     /** Resolução interna (pixel ratio do render): menos que 1 dá o ar de console antigo. */
     resolution: number;
     shadows: ShadowQuality;
+    /** Quanta grama é desenhada, e até que distância. */
+    grass: GrassDensity;
     /** Multiplica a distância da névoa da fase. */
     viewDistance: number;
   };
@@ -34,6 +37,7 @@ export const SETTINGS_RANGE = {
 } as const;
 
 const SHADOWS: readonly ShadowQuality[] = ['off', 'low', 'high'];
+const GRASS: readonly GrassDensity[] = ['off', 'low', 'high'];
 const STORAGE_KEY = 'minasoko.settings.v1';
 
 /** O mínimo de `Storage` que a loja usa; nos testes entra um objeto falso. */
@@ -42,7 +46,7 @@ export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
 /** `pixelRatio`: resolução inicial, a do aparelho (limitada), para o jogo abrir como abria antes. */
 export function createDefaults(pixelRatio = 1): Settings {
   return {
-    graphics: { resolution: clamp(pixelRatio, 0.25, 2), shadows: 'high', viewDistance: 1 },
+    graphics: { resolution: clamp(pixelRatio, 0.25, 2), shadows: 'high', grass: 'high', viewDistance: 1 },
     camera: { mouseSensitivity: 1, stickSensitivity: 1, invertY: false, fov: 60 },
     audio: { master: 1, music: 0.8, sfx: 1 },
     bindings: { ...DEFAULT_BINDINGS },
@@ -66,6 +70,7 @@ export function sanitize(raw: unknown, defaults: Settings): Settings {
   }
   const g = r.graphics as Record<string, unknown> | undefined;
   if (g && SHADOWS.includes(g.shadows as ShadowQuality)) out.graphics.shadows = g.shadows as ShadowQuality;
+  if (g && GRASS.includes(g.grass as GrassDensity)) out.graphics.grass = g.grass as GrassDensity;
   const c = r.camera as Record<string, unknown> | undefined;
   if (c && typeof c.invertY === 'boolean') out.camera.invertY = c.invertY;
   if (validBindings(r.bindings)) {

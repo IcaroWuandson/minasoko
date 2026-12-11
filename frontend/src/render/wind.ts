@@ -66,3 +66,55 @@ export function applyWind<T extends THREE.Material>(material: T, flex = 1): T {
   material.needsUpdate = true;
   return material;
 }
+
+/** Até onde a grama é desenhada (m). Cada tufo some numa distância própria, um pouco antes disto. */
+export const grassReach = { uGrassFar: { value: 80 } };
+
+/**
+ * Vento para grama e capim (malhas instanciadas baixas, com a base na origem): a lâmina verga com a
+ * altura, as rajadas são a mesma onda de Perlin das árvores, mais fina, e passam pelo campo como
+ * ondas. De longe os tufos encolhem até sumir, cada um na sua distância, para a borda não aparecer.
+ */
+export function applyGrassWind<T extends THREE.Material>(material: T): T {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    Object.assign(shader.uniforms, wind, grassReach);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        uniform float uWindTime, uWindStrength, uGrassFar;
+        uniform vec2 uWindDir;
+        ${glslPerlin}`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `#include <begin_vertex>
+        {
+          #ifdef USE_INSTANCING
+            mat4 windMatrix = modelMatrix * instanceMatrix;
+          #else
+            mat4 windMatrix = modelMatrix;
+          #endif
+          vec3 root = windMatrix[3].xyz;
+          float t = uWindTime;
+          float h = max(position.y, 0.0);
+          float wide = 0.55 + 0.45 * perlin3(vec3((root.xz - uWindDir * t * 6.0) * 0.025, t * 0.15), 7u);
+          float ripple = perlin3(vec3((root.xz - uWindDir * t * 3.2) * 0.16, t * 0.35), 11u);
+          vec2 bend = uWindDir * uWindStrength * (wide * 0.6 + ripple * 0.55) * pow(h, 1.5) * 0.26;
+          vec2 shiver = vec2(perlin3(vec3(root.xz * 1.7, t * 1.4), 12u), perlin3(vec3(root.zx * 1.7, t * 1.2), 13u)) * uWindStrength * h * 0.035;
+          vec3 windOffset = vec3(bend.x + shiver.x, -dot(bend, bend) * 0.6, bend.y + shiver.y);
+          mat3 windBasis = mat3(windMatrix);
+          transformed += (windOffset * windBasis) / dot(windBasis[0], windBasis[0]);
+          float pick = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453);
+          float edge = uGrassFar * (0.45 + 0.55 * pick);
+          transformed *= 1.0 - smoothstep(edge * 0.8, edge, distance(root.xz, cameraPosition.xz));
+        }`,
+      );
+  };
+  const key = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => `${key()}|grass-wind`;
+  material.needsUpdate = true;
+  return material;
+}

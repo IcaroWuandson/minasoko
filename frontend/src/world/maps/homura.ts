@@ -197,6 +197,8 @@ export const HOMURA: MapDefinition = {
   mood: { day: DAY, dusk: DAY },
   gates: [{ id: 'sul', site: 'portão do sul', to: { map: 'iwane', gate: 'norte' } }],
   ground: { tint: '#8c8078', grassTo: 'rock', grassKeep: 0.08 },
+  rocks: { density: 1.4, salt: 2 },
+  grass: { density: 0.6, tall: 0, salt: 2 },
   trees: { density: 0.12, coastal: false, treeline: 30, salt: 2 },
   backdrop: {
     ground: '#4a4040',
