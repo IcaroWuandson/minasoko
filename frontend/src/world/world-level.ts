@@ -10,6 +10,7 @@ import { RetroWater } from '../render/retro-water';
 import { wind } from '../render/wind';
 import { Animals, loadAnimalModels, type AnimalModels, type Obstacle } from '../wildlife/animals';
 import { Enemies, loadEnemyModels, type EnemyModels } from '../enemies';
+import { Villagers, loadVillagerModels, type VillagerModels } from '../villagers';
 import { gateSiteOf } from './gates';
 import { Birds, loadBirdModels, type BirdModels } from '../wildlife/birds';
 import { Forest, TREE_SPECIES, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
@@ -168,6 +169,7 @@ export class WorldLevel implements Level {
   readonly birds: Birds;
   readonly animals: Animals;
   readonly enemies: Enemies;
+  readonly villagers: Villagers;
   private readonly sky: RetroSky;
   private readonly sun: THREE.DirectionalLight;
   private readonly ambient: THREE.HemisphereLight;
@@ -183,7 +185,7 @@ export class WorldLevel implements Level {
 
   static async load(def: MapDefinition, physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
     const names = [...new Set(def.sites.flatMap((s) => s.pieces.map((p) => p.model)))];
-    const [textures, trees, rocks, grass, birds, animals, enemies, ...models] = await Promise.all([
+    const [textures, trees, rocks, grass, birds, animals, enemies, villagers, ...models] = await Promise.all([
       loadTerrainTextures(),
       loadTreeModels((url) => assets.loadGLTF(url)),
       loadRockModels((url) => assets.loadGLTF(url)),
@@ -194,6 +196,7 @@ export class WorldLevel implements Level {
       loadBirdModels((url) => assets.loadGLTF(url)),
       loadAnimalModels((url) => assets.loadGLTF(url)),
       loadEnemyModels((url) => assets.loadGLTF(url)),
+      def.villagers?.length ? loadVillagerModels((url) => assets.loadGLTF(url)) : {},
       // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
       ...names.map((name) =>
         loadBuilding(assets, name).catch((err) => {
@@ -202,7 +205,7 @@ export class WorldLevel implements Level {
         }),
       ),
     ]);
-    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds, animals, enemies);
+    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds, animals, enemies, villagers);
   }
 
   constructor(
@@ -217,6 +220,7 @@ export class WorldLevel implements Level {
     birds: BirdModels = {},
     animals: AnimalModels = {},
     enemies: EnemyModels = {},
+    villagers: VillagerModels = {},
   ) {
     const day = def.mood.day;
     // Tudo o que este construtor põe na física é deste mapa, e sai junto com ele
@@ -310,6 +314,15 @@ export class WorldLevel implements Level {
     });
     this.root.add(this.enemies.object);
 
+    this.villagers = new Villagers(villagers, {
+      terrain: this.terrain,
+      waterDepth: (x, y, z) => waterDepth(def.waters, ground.waterMasks, this.terrain, x, y, z),
+      sites: def.sites,
+      ...groundObstacles(ground),
+      posts: def.villagers ?? [],
+    });
+    this.root.add(this.villagers.object);
+
     this.backdrop = new DistantBackdrop({ ...def.backdrop, haze: day.fog, sunDir: day.sunDir });
     this.root.add(this.backdrop.object);
 
@@ -374,6 +387,7 @@ export class WorldLevel implements Level {
     this.birds.update(frameDt, time, player ?? null, this.eye);
     this.animals.update(frameDt, time, player ?? null, this.eye);
     this.enemies.update(frameDt, time, this.eye);
+    this.villagers.update(frameDt, time, player ?? null, this.eye);
   }
 
   /** Opção "Grama" das configurações. */
@@ -386,10 +400,11 @@ export class WorldLevel implements Level {
     this.forest.setShadows(on);
   }
 
-  /** Nível de qualidade: multiplica a distância até onde animais e aves são desenhados. */
+  /** Nível de qualidade: multiplica a distância até onde animais, aves e aldeões são desenhados. */
   setWildlifeRange(factor: number): void {
     this.animals.range = factor;
     this.birds.range = factor;
+    this.villagers.range = factor;
   }
 
   waterDepthAt(x: number, y: number, z: number): number {

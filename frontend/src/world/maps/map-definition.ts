@@ -4,6 +4,7 @@ import type { DistantBackdropOptions } from '../../render/distant-backdrop';
 import type { RetroWaterOptions } from '../../render/retro-water';
 import type { AnimalWorld } from '../../wildlife/animals';
 import type { EnemyWorld } from '../../enemies/enemy-plan';
+import type { VillagerPostDef } from '../../villagers/villager-plan';
 import type { BirdWorld } from '../../wildlife/birds';
 import type { ScatterOptions } from '../forest';
 import type { GrassScatterOptions } from '../grass';
@@ -113,6 +114,8 @@ export interface MapDefinition {
   animals?: Pick<AnimalWorld, 'herds' | 'salt'>;
   /** Quantos inimigos de cada tipo, no máximo (sem isto, os de Minasoko). */
   enemies?: Pick<EnemyWorld, 'counts' | 'salt' | 'avoid'>;
+  /** Os aldeões e o que cada um faz (sem isto, o mapa não tem gente). */
+  villagers?: VillagerPostDef[];
   backdrop?: Omit<DistantBackdropOptions, 'haze' | 'sunDir'>;
   score?: Score;
   /** Força do som do vento (0 a 1). */
