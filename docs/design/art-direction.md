@@ -119,8 +119,9 @@ Luz e hora do dia:
 | Raposa (*kitsune*) | aguardando aprovação | [modelo](../previews/animal-fox.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
 | Tanuki | aguardando aprovação | [modelo](../previews/animal-tanuki.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
 | Javali (*inoshishi*) | aguardando aprovação | [modelo](../previews/animal-boar.png), [poses](../previews/animals-poses.png), [no mundo](../previews/world-animals.png) |
+| Mogu (kappa) | aguardando aprovação | [modelo](../previews/mogu.png), [poses](../previews/mogu-poses.png), [no mundo](../previews/world-mogu.png), [nadando](../previews/world-mogu-swim.png) |
 
-Próximos, nesta ordem: refazer Mogu e inimigos. As carpas do lago ficam para um lote próprio.
+Próximos, nesta ordem: inimigos (ninja Kawauso, soldado Kurozumi, funayūrei e nure-onna). As carpas do lago ficam para um lote próprio.
 
 ### Terreno e água (como é feito)
 
