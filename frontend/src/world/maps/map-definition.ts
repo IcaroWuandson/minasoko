@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Score } from '../../core/generative-music';
 import type { DistantBackdropOptions } from '../../render/distant-backdrop';
 import type { RetroWaterOptions } from '../../render/retro-water';
+import type { AnimalWorld } from '../../wildlife/animals';
 import type { BirdWorld } from '../../wildlife/birds';
 import type { ScatterOptions } from '../forest';
 import type { GrassScatterOptions } from '../grass';
@@ -107,6 +108,8 @@ export interface MapDefinition {
   grass?: Pick<GrassScatterOptions, 'density' | 'tall' | 'salt'>;
   /** Pássaros: bandos de cada espécie. Sem isto, os de Minasoko. */
   birds?: Pick<BirdWorld, 'flocks' | 'salt'>;
+  /** Animais: grupos de cada espécie. Sem isto, os de Minasoko. */
+  animals?: Pick<AnimalWorld, 'herds' | 'salt'>;
   backdrop?: Omit<DistantBackdropOptions, 'haze' | 'sunDir'>;
   score?: Score;
   /** Força do som do vento (0 a 1). */
