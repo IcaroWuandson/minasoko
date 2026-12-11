@@ -30,6 +30,8 @@ polígonos, texturas pequenas com detalhe pintado, luz simples e névoa.
 | Animais | 300 a 1.200 | 128 px |
 | Pássaros | 100 a 300 | 64 a 128 px |
 | Árvores | 200 a 600 | 128 a 256 px |
+| Pedras | rochedo até 200, pedra até 120, pedrinhas até 60 | 64 a 128 px |
+| Grama | 4 a 12 por tufo, até 24 no capim alto | 1 atlas de 128 px para tudo |
 | Construções | 300 a 1.500 (santuário e pagode: até 2.000) | 8 texturas de 128 px que se repetem + 1 atlas de painéis de 256 px, divididos por todas |
 | Terreno | células de 2 m (recorte de 256 m: 32 mil) | 4 texturas de 256 px que se repetem |
 
@@ -104,8 +106,13 @@ Luz e hora do dia:
 | Tralha da vila (carroça, barris, fardos, varal de arroz, monte de feno, quadro de avisos) | aguardando aprovação | [village-props.png](../previews/village-props.png) |
 | Forno de cerâmica (*noborigama*) | aguardando aprovação | [kiln.png](../previews/kiln.png) |
 | Mapa principal (Minasoko por bairros, caminhos de terra batida, vale plano) | aguardando aprovação | [planta](../previews/world-map.png), [vista aérea](../previews/world-main-map.png), [bairros](../previews/world-main-map-districts.png) |
+| Rochedos (3 variações) | aguardando aprovação | [modelo](../previews/rock-boulder.png), [no mundo](../previews/world-rocks-grass.png) |
+| Pedras de campo (3 variações) | aguardando aprovação | [modelo](../previews/rock-field.png), [no mundo](../previews/world-rocks-grass.png) |
+| Pedras da margem (3 variações) | aguardando aprovação | [modelo](../previews/rock-shore.png), [no mundo](../previews/world-rocks-grass.png) |
+| Pedrinhas (3 grupos) | aguardando aprovação | [modelo](../previews/rock-pebbles.png), [no mundo](../previews/world-rocks-grass.png) |
+| Grama (3 tufos) e capim alto (2) | aguardando aprovação | [modelo](../previews/grass.png), [no mundo](../previews/world-rocks-grass.png) |
 
-Próximos, nesta ordem: outras árvores (cedro, bordo, bambu) → pássaros → animais → refazer Mogu e
+Próximos, nesta ordem: pássaros (corvo, garça, pardal e milhafre) → animais → refazer Mogu e
 inimigos.
 
 ### Terreno e água (como é feito)
