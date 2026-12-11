@@ -147,6 +147,8 @@ async function main(): Promise<void> {
     const playing = game.playing;
     input.setEnabled(playing);
     hud.setVisible(playing);
+    // O painel de debug ficaria por cima do rolo do menu
+    debug.setSuppressed(!playing);
     if (playing) {
       menu.hide();
       input.lockPointer();
