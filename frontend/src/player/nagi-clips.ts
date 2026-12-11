@@ -36,7 +36,33 @@ export type NagiClipName =
   | 'shimmy'
   | 'climb'
   | 'sit'
-  | 'standUp';
+  | 'standUp'
+  | SeatedGesture;
+
+/** Gestos da Nagi sentada (tela de início). Todos começam e terminam na pose de sentar. */
+export const SEATED_GESTURES = ['sitInspect', 'sitSharpen', 'sitWarm', 'sitLook'] as const;
+export type SeatedGesture = (typeof SEATED_GESTURES)[number];
+
+/**
+ * O que acontece dentro de cada gesto, em segundos do clipe: quando a lâmina e a pedra de amolar
+ * estão na mão e em que instantes soa o quê.
+ */
+export const SEATED_CUES: Record<SeatedGesture, { blade?: [number, number]; whetstone?: [number, number]; sounds?: [number, 'ring' | 'scrape'][] }> = {
+  sitInspect: { blade: [0.75, 5.35], sounds: [[1.25, 'ring']] },
+  sitSharpen: {
+    blade: [0.75, 7.6],
+    whetstone: [1.15, 7.2],
+    sounds: [
+      [2.1, 'scrape'],
+      [3.0, 'scrape'],
+      [3.9, 'scrape'],
+      [4.8, 'scrape'],
+      [5.7, 'scrape'],
+    ],
+  },
+  sitWarm: {},
+  sitLook: {},
+};
 
 const DEG = Math.PI / 180;
 /** Amostras por segundo de clipe (no mínimo SAMPLES_PER_KEY por intervalo entre chaves). */
@@ -1017,6 +1043,85 @@ const sitA: Pose = {
   forearm_R: [-22, 0, 38],
 };
 const sitB = with_(sitA, { hipsY: -0.752, spine: [22, 0, 0], chest: [9, 0, 0], head: [-4, 0, 0], upperArm_L: [-64, 0, 4], upperArm_R: [-68, 0, -6] });
+// ---- gestos sentada ----
+// A lâmina sai da mão direita para a frente da mão: com o antebraço apontando para a frente, ela
+// fica de pé. Girar o antebraço no próprio eixo (y) deita a lâmina de lado.
+
+// Mão direita desce ao quadril para pegar a lâmina (ela aparece aqui)
+const sitReach = with_(sitA, {
+  spine: [18, -6, 0],
+  head: [-2, -14, 0],
+  upperArm_R: [6, 0, -16],
+  forearm_R: [-42, 0, 0],
+});
+// Lâmina de pé diante do rosto
+const inspectRaise = with_(sitA, {
+  spine: [14, 0, 0],
+  chest: [8, 0, 0],
+  head: [-14, -6, 0],
+  upperArm_R: [-70, 0, -10],
+  forearm_R: [-52, 0, 0],
+});
+// Gira o punho para a luz do fogo correr pelo aço, para um lado e para o outro
+const inspectTurnA = with_(inspectRaise, { head: [-12, -10, 4], forearm_R: [-52, 55, 0], hand_R: [0, 0, 12] });
+const inspectTurnB = with_(inspectRaise, { head: [-14, -2, -4], forearm_R: [-56, -40, 0], hand_R: [0, 0, -10] });
+// Olha ao longo do fio: a lâmina aponta para a frente e para cima, um olho fechado atrás do cabo
+const inspectSight = with_(sitA, {
+  spine: [16, 0, 0],
+  chest: [8, 0, 0],
+  head: [-4, -8, 8],
+  upperArm_R: [-74, 0, 4],
+  forearm_R: [-8, 0, 0],
+});
+
+// Amolar: a lâmina deitada sobre os joelhos, apontando para a esquerda dela; a mão esquerda
+// leva a pedra do cabo até a ponta e volta
+const sharpenHold: Pose = with_(sitA, {
+  spine: [24, 0, 0],
+  chest: [14, 0, 0],
+  head: [4, 6, 0],
+  upperArm_R: [-60, 0, -16],
+  forearm_R: [-46, 84, 0],
+});
+const sharpenNear = with_(sharpenHold, { upperArm_L: [-58, 0, -6], forearm_L: [-34, 0, -44], hand_L: [10, 0, 0] });
+const sharpenFar = with_(sharpenHold, { head: [4, 12, 0], upperArm_L: [-56, 0, 14], forearm_L: [-32, 0, -10], hand_L: [10, 0, 0] });
+// Confere o fio com o polegar: ergue a lâmina um pouco e aproxima a mão esquerda
+const sharpenCheck = with_(sharpenHold, {
+  spine: [20, 0, 0],
+  head: [-6, 4, 0],
+  upperArm_R: [-70, 0, -12],
+  forearm_R: [-58, 70, 0],
+  upperArm_L: [-70, 0, -2],
+  forearm_L: [-64, 0, -34],
+});
+
+// Aquecer as mãos: o fogo fica à direita e à frente dela
+const warmOut = with_(sitA, {
+  spine: [22, -12, 0],
+  chest: [12, -12, 0],
+  head: [-2, -10, 0],
+  upperArm_L: [-86, 0, -14],
+  upperArm_R: [-88, 0, -10],
+  forearm_L: [-14, 0, -8],
+  forearm_R: [-12, 0, 8],
+  hand_L: [-34, 0, 0],
+  hand_R: [-34, 0, 0],
+});
+const warmRubA = with_(warmOut, { upperArm_L: [-78, 0, -16], upperArm_R: [-82, 0, -6], forearm_L: [-42, 0, -34], forearm_R: [-30, 0, 30], hand_L: [0, 0, 0], hand_R: [0, 0, 0] });
+const warmRubB = with_(warmRubA, { forearm_L: [-30, 0, -30], forearm_R: [-42, 0, 34] });
+
+// Olhar o lago (onde o Mogu espia): à direita dela, quase de lado
+const lookLake = with_(sitA, {
+  hips: [-8, -6, 0],
+  spine: [16, -16, 0],
+  chest: [8, -20, 0],
+  neck: [-4, -22, 0],
+  head: [-8, -28, 0],
+  upperArm_R: [-58, 0, -12],
+  forearm_R: [-30, 0, 30],
+});
+const lookLakeB = with_(lookLake, { head: [-4, -32, -4], neck: [-6, -24, 0] });
+
 // Levantando: joga o tronco para a frente, passa o peso para os pés e sobe
 const sitLean = with_(sitA, {
   hipsY: -0.66,
@@ -1124,6 +1229,54 @@ export function createNagiClips(): Record<NagiClipName, THREE.AnimationClip> {
       [1.0, crouchA],
       [1.4, standHalf],
       [1.85, idleA],
+    ]),
+    sitInspect: makeClip('sitInspect', [
+      [0, sitA],
+      [0.8, sitReach],
+      [1.7, inspectRaise],
+      [2.5, inspectTurnA],
+      [3.3, inspectTurnB],
+      [3.9, inspectRaise],
+      [4.7, inspectSight],
+      [5.4, sitReach],
+      [6.2, sitA],
+    ]),
+    sitSharpen: makeClip('sitSharpen', [
+      [0, sitA],
+      [0.8, sitReach],
+      [1.6, sharpenNear],
+      [2.1, sharpenFar],
+      [2.5, sharpenNear],
+      [3.0, sharpenFar],
+      [3.4, sharpenNear],
+      [3.9, sharpenFar],
+      [4.3, sharpenNear],
+      [4.8, sharpenFar],
+      [5.2, sharpenNear],
+      [5.7, sharpenFar],
+      [6.5, sharpenCheck],
+      [7.1, sharpenCheck],
+      [7.7, sitReach],
+      [8.5, sitA],
+    ]),
+    sitWarm: makeClip('sitWarm', [
+      [0, sitA],
+      [1.0, warmOut],
+      [2.4, warmOut],
+      [2.9, warmRubA],
+      [3.2, warmRubB],
+      [3.5, warmRubA],
+      [3.8, warmRubB],
+      [4.4, warmOut],
+      [5.2, warmOut],
+      [6.2, sitA],
+    ]),
+    sitLook: makeClip('sitLook', [
+      [0, sitA],
+      [1.1, lookLake],
+      [2.4, lookLakeB],
+      [3.4, lookLake],
+      [4.6, sitA],
     ]),
     climb: makeClip('climb', [
       [0, hangA],

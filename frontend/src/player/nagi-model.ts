@@ -99,6 +99,13 @@ function makeBlade(): THREE.Object3D {
   return group;
 }
 
+/** Pedra de amolar: um bloco pequeno que cabe na palma, segurado de lado. */
+function makeWhetstone(): THREE.Object3D {
+  const stone = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, 0.11), new THREE.MeshLambertMaterial({ color: 0x8d8a82 }));
+  stone.position.set(0, -0.085, 0.035);
+  return stone;
+}
+
 export class NagiModel {
   /** Raiz do visual (vai dentro do PlayerController). */
   readonly object = new THREE.Group();
@@ -113,6 +120,8 @@ export class NagiModel {
    * da malha das costas e não sai da bainha.
    */
   readonly blade: THREE.Object3D;
+  /** Pedra de amolar na mão esquerda, só visível quando ela amola a lâmina (tela de início). */
+  readonly whetstone: THREE.Object3D;
 
   /** `rig` é a raiz do esqueleto (alvo do AnimationMixer). */
   private constructor(readonly rig: THREE.Object3D) {
@@ -130,6 +139,9 @@ export class NagiModel {
     this.blade = makeBlade();
     this.blade.visible = false;
     this.bones.hand_R.add(this.blade);
+    this.whetstone = makeWhetstone();
+    this.whetstone.visible = false;
+    this.bones.hand_L.add(this.whetstone);
 
     const anchor = new THREE.Object3D();
     anchor.position.copy(SCARF_ANCHOR);

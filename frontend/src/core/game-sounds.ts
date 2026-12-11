@@ -102,6 +102,33 @@ export class GameSounds {
     this.wind.level.gain.setTargetAtTime(target, t, on ? 0.8 : 0.25);
   }
 
+  /** Pedra de amolar correndo pelo fio da lâmina: um raspado comprido, áspero e agudo. */
+  scrape(): void {
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime + 0.005;
+    const vary = 0.9 + Math.random() * 0.2;
+    this.burst(t, 0.42, { type: 'bandpass', from: 2600 * vary, to: 4800 * vary, q: 2.4, volume: 0.1, attack: 0.08 });
+    this.burst(t, 0.4, { type: 'bandpass', from: 900, to: 1500 * vary, q: 1.2, volume: 0.05, attack: 0.08 });
+  }
+
+  /** Tinido leve do aço ao erguer a lâmina: dois tons agudos que somem devagar. */
+  ring(): void {
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime + 0.005;
+    for (const [freq, volume] of [[2950, 0.035], [4420, 0.02]] as const) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      osc.connect(gain).connect(this.output);
+      osc.start(t);
+      osc.stop(t + 1);
+    }
+  }
+
   /**
    * Fogueira por perto (tela de início): um sopro grave contínuo e estalos de lenha ao acaso.
    * Liga e desliga aos poucos, como o vento.

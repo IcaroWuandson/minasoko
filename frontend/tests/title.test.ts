@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createNagiClips } from '../src/player/nagi-clips';
+import { SEATED_CUES, SEATED_GESTURES, createNagiClips } from '../src/player/nagi-clips';
+import { SeatedActs } from '../src/title/seated-acts';
 import { NagiAnimator } from '../src/player/nagi-animator';
 import { NagiModel, HIPS_HEIGHT } from '../src/player/nagi-model';
 import { TitleDirector, resolveShot, shotPosition, type TourShot } from '../src/title/title-camera';
@@ -137,5 +138,94 @@ describe('Nagi sentada', () => {
     for (let i = 0; i < Math.round((seconds + 0.6) * 60); i++) animator.update(1 / 60, still);
     expect(animator.seated).toBe(false);
     expect(nagi.bones.hips.position.y).toBeGreaterThan(HIPS_HEIGHT - 0.05);
+  });
+
+  it('cada gesto começa e termina sentada, e a lâmina só aparece nos gestos com espada', () => {
+    const nagi = NagiModel.createReference();
+    const animator = new NagiAnimator(nagi);
+    animator.sit();
+    for (let i = 0; i < 30; i++) animator.update(1 / 60, still);
+    const rest = nagi.bones.upperArm_R.quaternion.clone();
+    for (const name of SEATED_GESTURES) {
+      const seconds = animator.playSeated(name);
+      expect(seconds, name).toBeGreaterThan(3);
+      expect(animator.playSeated(name), 'não começa outro por cima').toBe(0);
+      let sawBlade = false;
+      let moved = 0;
+      for (let i = 0; i < Math.round((seconds + 0.5) * 60); i++) {
+        animator.update(1 / 60, still);
+        sawBlade ||= nagi.blade.visible;
+        moved = Math.max(moved, nagi.bones.upperArm_R.quaternion.angleTo(rest) + nagi.bones.head.quaternion.angleTo(new THREE.Quaternion().setFromEuler(new THREE.Euler(-6 * (Math.PI / 180), 0, 0))));
+        expect(nagi.bones.hips.position.y, name).toBeLessThan(HIPS_HEIGHT - 0.6);
+      }
+      expect(moved, name).toBeGreaterThan(0.2);
+      expect(sawBlade, name).toBe(!!SEATED_CUES[name].blade);
+      expect(animator.seatedGesture, name).toBeNull();
+      expect(nagi.blade.visible).toBe(false);
+      expect(nagi.whetstone.visible).toBe(false);
+      expect(nagi.bones.upperArm_R.quaternion.angleTo(rest), name).toBeLessThan(0.06);
+    }
+  });
+
+  it('levanta no meio de um gesto e guarda a lâmina', () => {
+    const nagi = NagiModel.createReference();
+    const animator = new NagiAnimator(nagi);
+    animator.sit();
+    for (let i = 0; i < 30; i++) animator.update(1 / 60, still);
+    animator.playSeated('sitSharpen');
+    for (let i = 0; i < 180; i++) animator.update(1 / 60, still);
+    expect(nagi.blade.visible).toBe(true);
+    const seconds = animator.standUp();
+    expect(seconds).toBeGreaterThan(1);
+    for (let i = 0; i < Math.round((seconds + 0.6) * 60); i++) animator.update(1 / 60, still);
+    expect(animator.seated).toBe(false);
+    expect(animator.seatedGesture).toBeNull();
+    expect(nagi.blade.visible).toBe(false);
+    expect(nagi.whetstone.visible).toBe(false);
+    expect(nagi.bones.hips.position.y).toBeGreaterThan(HIPS_HEIGHT - 0.05);
+  });
+});
+
+describe('hora dos gestos', () => {
+  const GESTURES = ['a', 'b', 'c'] as const;
+  /** Roda `seconds` em passos de 1/60 e devolve os gestos que saíram. */
+  const run = (acts: SeatedActs<string>, seconds: number, busy = false, prefer: string | null = null): string[] => {
+    const out: string[] = [];
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      const g = acts.update(1 / 60, busy, prefer);
+      if (g) out.push(g);
+    }
+    return out;
+  };
+
+  it('espera o tempo inicial e depois respeita o intervalo', () => {
+    const acts = new SeatedActs(GESTURES, { first: 6, min: 9, max: 16 });
+    expect(run(acts, 5.9)).toEqual([]);
+    expect(run(acts, 0.2)).toHaveLength(1);
+    expect(run(acts, 8.9)).toEqual([]);
+    expect(run(acts, 7.2)).toHaveLength(1);
+  });
+
+  it('nunca repete o gesto anterior', () => {
+    const acts = new SeatedActs(GESTURES, { first: 1, min: 1, max: 2 });
+    const seen = run(acts, 400);
+    expect(seen.length).toBeGreaterThan(100);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
+    expect(new Set(seen).size).toBe(3);
+  });
+
+  it('ocupada, o relógio não anda', () => {
+    const acts = new SeatedActs(GESTURES, { first: 2 });
+    expect(run(acts, 60, true)).toEqual([]);
+    expect(run(acts, 1.9)).toEqual([]);
+    expect(run(acts, 0.2)).toHaveLength(1);
+  });
+
+  it('prefere o gesto sugerido, a não ser que fosse repetir', () => {
+    const acts = new SeatedActs(GESTURES, { first: 1, min: 1, max: 1 });
+    const seen = run(acts, 10.5, false, 'b');
+    expect(seen[0]).toBe('b');
+    expect(seen[1]).not.toBe('b');
+    expect(seen[2]).toBe('b');
   });
 });

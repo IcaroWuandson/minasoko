@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { noise } from '../core/noise';
 import { playerConfig as cfg } from '../data/config';
-import { createNagiClips, strideOf, type NagiClipName } from './nagi-clips';
+import { SEATED_CUES, SEATED_GESTURES, createNagiClips, strideOf, type NagiClipName, type SeatedGesture } from './nagi-clips';
 import type { NagiModel } from './nagi-model';
 import type { PlayerState } from './player-controller';
 
@@ -34,6 +34,9 @@ const FLIP_PIVOT = 0.85;
 /** Tempo (s) do fade para entrar em cada grupo, e para sair dele. */
 const FADE_IN: Record<AnimGroup, number> = { ground: 0.2, crouch: 0.24, air: 0.12, land: 0.08, roll: 0.13, attack: 0.09, hang: 0.1, climb: 0.06 };
 const FADE_OUT: Record<AnimGroup, number> = { ground: 0.14, crouch: 0.24, air: 0.12, land: 0.22, roll: 0.22, attack: 0.22, hang: 0.12, climb: 0.2 };
+
+/** Segundos do fade de entrada e de saída de um gesto sentada. */
+const GESTURE_FADE = 0.3;
 
 /** Queda (m/s) a partir da qual a aterrissagem aparece, e a que dá a aterrissagem inteira. */
 const LAND_MIN = 6;
@@ -90,8 +93,13 @@ export class NagiAnimator {
   /** Peso da camada de sentar (0 a 1) e, dentro dela, quanto já é o clipe de levantar. */
   private seatWeight = 0;
   private riseBlend = 0;
+  /** Gesto que ela está fazendo sentada (conferir a lâmina, amolar...) e quanto dele já entrou. */
+  private gesture: SeatedGesture | null = null;
+  private gestureBlend = 0;
   /** Quanto sobra para os clipes normais enquanto a camada de sentar está por cima. */
   private bodyScale = 1;
+  /** A lâmina está na mão por causa de um gesto sentada. */
+  private seatedBlade = false;
 
   constructor(private readonly model: NagiModel) {
     this.mixer = new THREE.AnimationMixer(model.rig);
@@ -103,7 +111,7 @@ export class NagiAnimator {
       a.play();
       this.actions[name] = a;
     }
-    for (const once of ['land', 'landRun', 'jumpStart', 'standUp'] as const) {
+    for (const once of ['land', 'landRun', 'jumpStart', 'standUp', ...SEATED_GESTURES] as const) {
       this.actions[once].setLoop(THREE.LoopOnce, 1);
       this.actions[once].clampWhenFinished = true;
     }
@@ -128,7 +136,10 @@ export class NagiAnimator {
     this.riseBlend = 0;
   }
 
-  /** Levanta do chão. Devolve quantos segundos leva até ela estar de pé, pronta para andar. */
+  /**
+   * Levanta do chão, mesmo no meio de um gesto. Devolve quantos segundos leva até ela estar de
+   * pé, pronta para andar.
+   */
   standUp(): number {
     if (this.seat !== 'sitting') return 0;
     this.seat = 'rising';
@@ -140,17 +151,57 @@ export class NagiAnimator {
     return this.seat !== 'none';
   }
 
+  /**
+   * Começa um gesto sentada; ao terminar ela volta sozinha a ficar parada. Devolve a duração
+   * (s), ou 0 se não dá agora (não está sentada, ou já está no meio de outro).
+   */
+  playSeated(name: SeatedGesture): number {
+    if (this.seat !== 'sitting' || this.gesture) return 0;
+    this.gesture = name;
+    this.gestureBlend = 0;
+    this.actions[name].reset();
+    return this.actions[name].getClip().duration;
+  }
+
+  /** O gesto em andamento, se houver. */
+  get seatedGesture(): SeatedGesture | null {
+    return this.gesture;
+  }
+
+  /** Segundos já passados do gesto em andamento. */
+  get seatedGestureTime(): number {
+    return this.gesture ? this.actions[this.gesture].time : 0;
+  }
+
   update(dt: number, p: AnimationInput): void {
     this.time += dt;
     // ---- sentada: enquanto dura, os outros clipes ficam com o que sobra do peso ----
     if (this.seat === 'rising') {
-      this.riseBlend = Math.min(1, this.riseBlend + dt / 0.15);
+      this.riseBlend = Math.min(1, this.riseBlend + dt / 0.22);
       if (this.actions.standUp.time >= this.actions.standUp.getClip().duration - 0.02) this.seat = 'none';
     }
     if (this.seat === 'none') this.seatWeight = Math.max(0, this.seatWeight - dt / 0.3);
     const seatW = smoothstep(0, 1, this.seatWeight);
     this.bodyScale = 1 - seatW;
-    this.actions.sit.setEffectiveWeight(seatW * (1 - this.riseBlend));
+    // Gesto: entra e sai com um fade curto sobre a pose de sentar; levantar passa por cima dele
+    let gestureW = 0;
+    for (const name of SEATED_GESTURES) if (name !== this.gesture) this.actions[name].setEffectiveWeight(0);
+    if (this.gesture) {
+      const action = this.actions[this.gesture];
+      const ending = action.time >= action.getClip().duration - GESTURE_FADE || this.seat !== 'sitting';
+      this.gestureBlend = THREE.MathUtils.clamp(this.gestureBlend + (ending ? -dt : dt) / GESTURE_FADE, 0, 1);
+      gestureW = seatW * (1 - this.riseBlend) * smoothstep(0, 1, this.gestureBlend);
+      action.setEffectiveWeight(gestureW);
+      const cues = SEATED_CUES[this.gesture];
+      const within = (span?: [number, number]): boolean => !!span && action.time >= span[0] && action.time <= span[1] && this.seat === 'sitting';
+      this.seatedBlade = within(cues.blade);
+      this.model.whetstone.visible = within(cues.whetstone);
+      if (ending && this.gestureBlend <= 0) this.gesture = null;
+    } else {
+      this.seatedBlade = false;
+      this.model.whetstone.visible = false;
+    }
+    this.actions.sit.setEffectiveWeight(seatW * (1 - this.riseBlend) - gestureW);
     this.actions.standUp.setEffectiveWeight(seatW * this.riseBlend);
     const rawSpeed = Math.hypot(p.velocity.x, p.velocity.z);
     const k = 1 - Math.exp(-16 * dt);
@@ -271,7 +322,7 @@ export class NagiAnimator {
       attackSum += this.attackRamp[i];
     });
     ATTACK_CLIPS.forEach((name, i) => this.setWeight(name, G.attack * (attackSum > 1e-6 ? this.attackRamp[i] / attackSum : i === 0 ? 1 : 0)));
-    this.model.blade.visible = G.attack > 0.25;
+    this.model.blade.visible = G.attack * this.bodyScale > 0.25 || this.seatedBlade;
 
     this.mixer.update(dt);
     this.proceduralLayers(dt, p, speed, idleW);

@@ -90,6 +90,7 @@ async function main(): Promise<void> {
   scene.add(player.object);
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
+  const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
   // Tela de início: a cena do acampamento só existe no mundo aberto
   const title =
     level instanceof WorldLevel
@@ -103,13 +104,13 @@ async function main(): Promise<void> {
             rig: cam,
             ui: uiRoot,
             gameFov: () => settings.value.camera.fov,
+            sounds,
             reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
           },
           physics,
           assets,
         )
       : null;
-  const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
   const soundTracker = new PlayerSoundTracker();
   const music = new GenerativeMusic(audio.context, audio.channelInput('music'), GAME_SCORE);
 

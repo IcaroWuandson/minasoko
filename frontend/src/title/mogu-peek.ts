@@ -16,6 +16,7 @@ export class MoguPeek {
   readonly object = new THREE.Group();
   private readonly head = new THREE.Group();
   private readonly eyelids: THREE.Mesh[] = [];
+  private raised = 0;
 
   /** `waterLevel`: altura da água parada. `lookAt`: para onde ele olha (a Nagi). */
   constructor(position: { x: number; z: number }, waterLevel: number, lookAt: { x: number; z: number }) {
@@ -51,10 +52,16 @@ export class MoguPeek {
     this.update(0);
   }
 
+  /** Ele está com os olhos fora d'água. */
+  get up(): boolean {
+    return this.raised > 0.8;
+  }
+
   update(time: number): void {
     const t = (time % PERIOD) / PERIOD;
     // 0–0,2 escondido · 0,2–0,32 sobe · 0,32–0,8 espia · 0,8–0,9 afunda · resto escondido
     const up = smoothstep(0.2, 0.32, t) * (1 - smoothstep(0.8, 0.9, t));
+    this.raised = up;
     // Fora d'água só do meio dos olhos para cima, balançando com a marola
     this.head.position.y = -HIDDEN + up * (HIDDEN - 0.1) + Math.sin(time * 1.7) * 0.012 * up;
     this.head.rotation.y = Math.sin(time * 0.6) * 0.18 * up;

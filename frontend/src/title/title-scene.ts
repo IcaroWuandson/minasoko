@@ -5,12 +5,14 @@ import { Perlin } from '../core/noise';
 import type { Physics } from '../core/physics';
 import type { CameraRig } from '../player/camera-rig';
 import type { NagiAnimator } from '../player/nagi-animator';
+import { SEATED_CUES, SEATED_GESTURES, type SeatedGesture } from '../player/nagi-clips';
 import { loadBuilding, placeBuilding } from '../world/buildings';
 import { LAKE } from '../world/terrain-shape';
 import { CAMP, SITES, fromSite } from '../world/village-layout';
 import type { WorldLevel } from '../world/world-level';
 import { Campfire } from './campfire';
 import { MoguPeek } from './mogu-peek';
+import { SeatedActs } from './seated-acts';
 import { TitleDirector, resolveShot, shotPosition, type Vec3, type WorldShot } from './title-camera';
 import { TOUR } from './tour-shots';
 
@@ -39,6 +41,8 @@ export interface TitleSceneOptions {
   ui: HTMLElement;
   /** Campo de visão que o jogador escolheu, para a câmera chegar nele ao começar o jogo. */
   gameFov: () => number;
+  /** Sons dos gestos da Nagi (o GameSounds satisfaz isto). */
+  sounds?: { scrape(): void; ring(): void };
   /** Sem balanço de câmera, sem passeio e com a passagem para o jogo encurtada. */
   reducedMotion?: boolean;
 }
@@ -68,6 +72,9 @@ export class TitleScene {
   /** Passagem para o jogo: null fora dela. */
   private leave: { elapsed: number; duration: number; startedAt: number; done: () => void } | null = null;
   private padWasIdle = true;
+  /** Gestos da Nagi enquanto espera: conferir a lâmina, amolar, aquecer as mãos, olhar o lago. */
+  private readonly acts = new SeatedActs<SeatedGesture>(SEATED_GESTURES);
+  private gestureClock = 0;
 
   /** Carrega a fogueira e monta a cena no mundo. A fogueira fica acesa também durante o jogo. */
   static async create(opts: TitleSceneOptions, physics: Physics, assets: Assets): Promise<TitleScene> {
@@ -133,6 +140,7 @@ export class TitleScene {
     animator.sit();
     level.setDusk(1);
     this.director.reset();
+    this.acts.reset();
     this.mogu.object.visible = true;
     // A câmera do jogo já fica do mesmo lado da câmera do título: a passagem só aproxima
     rig.yaw = Math.atan2(this.campPosition.x - this.seat.x, this.campPosition.z - this.seat.z);
@@ -174,6 +182,7 @@ export class TitleScene {
     if (menuBusy) this.director.wake();
     if (!this.leave) this.director.update(frameDt);
     this.mogu.update(time);
+    this.updateGestures(frameDt);
 
     // O plano do título neste instante
     const view = this.director.view;
@@ -229,6 +238,27 @@ export class TitleScene {
     this.setFov(this.opts.gameFov());
     this.veil.style.opacity = '0';
     this.caption.classList.remove('visible');
+  }
+
+  /** Sorteia o próximo gesto da Nagi e dispara os sons do gesto em andamento. */
+  private updateGestures(frameDt: number): void {
+    const { animator, sounds } = this.opts;
+    const playing = animator.seatedGesture;
+    if (playing) {
+      const now = animator.seatedGestureTime;
+      for (const [at, sound] of SEATED_CUES[playing].sounds ?? []) {
+        if (this.gestureClock < at && now >= at) sounds?.[sound]();
+      }
+      this.gestureClock = now;
+      return;
+    }
+    // Com a câmera passeando ninguém está vendo: os gestos esperam
+    const busy = !!this.leave || this.director.touring;
+    const next = this.acts.update(frameDt, busy, this.mogu.up ? 'sitLook' : null);
+    if (next) {
+      animator.playSeated(next);
+      this.gestureClock = 0;
+    }
   }
 
   private finish(): void {
