@@ -28,6 +28,7 @@ import { MenuSounds } from './ui/menu-sounds';
 import { applyTheme } from './ui/theme';
 import { text } from './ui/strings';
 import { buildMapData, type MapData } from './world/map-data';
+import { HOME_MAP, getMap } from './world/maps';
 import { groveAt, trailAt } from './world/ground-cover';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
 
@@ -73,9 +74,10 @@ async function main(): Promise<void> {
   scene.add(physics.debugLines);
 
   // Mundo e jogador
-  const level: Level =
+  // O mundo aberto é um mapa de world/maps; ?map= escolhe qual (sem ele, o inicial)
+  let level: Level =
     sceneName === 'world'
-      ? await WorldLevel.load(physics, scene, assets)
+      ? await WorldLevel.load(getMap(params.get('map')), physics, scene, assets)
       : sceneName === 'art'
         ? new ArtTestLevel(physics, scene)
         : sceneName === 'viewer'
@@ -91,10 +93,10 @@ async function main(): Promise<void> {
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
   const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
-  // Tela de início: a cena do acampamento só existe no mundo aberto
-  const title =
-    level instanceof WorldLevel
-      ? await TitleScene.create(
+  // Tela de início: a cena do acampamento só existe no mapa inicial do mundo aberto
+  const createTitle = async (): Promise<TitleScene | null> =>
+    level instanceof WorldLevel && level.def.id === HOME_MAP
+      ? TitleScene.create(
           {
             scene,
             camera,
@@ -111,18 +113,26 @@ async function main(): Promise<void> {
           assets,
         )
       : null;
+  let title = await createTitle();
   const soundTracker = new PlayerSoundTracker();
   const music = new GenerativeMusic(audio.context, audio.channelInput('music'), GAME_SCORE);
 
   // Configurações do jogador: valem agora e a cada mudança no menu
-  const fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
-  const fogDensity = scene.fog instanceof THREE.FogExp2 ? scene.fog.density : 0;
   type ShadowLight = THREE.Light & { shadow: THREE.LightShadow };
-  const shadowLights: { light: ShadowLight; size: number }[] = [];
-  scene.traverse((o) => {
-    const light = o as ShadowLight;
-    if (light.isLight && light.castShadow && light.shadow) shadowLights.push({ light, size: light.shadow.mapSize.x });
-  });
+  let fogBase: { near: number; far: number } | null = null;
+  let fogDensity = 0;
+  let shadowLights: { light: ShadowLight; size: number }[] = [];
+  // A névoa e as luzes são do mapa: lidas de novo a cada mapa que entra
+  const readWorld = (): void => {
+    fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
+    fogDensity = scene.fog instanceof THREE.FogExp2 ? scene.fog.density : 0;
+    shadowLights = [];
+    scene.traverse((o) => {
+      const light = o as ShadowLight;
+      if (light.isLight && light.castShadow && light.shadow) shadowLights.push({ light, size: light.shadow.mapSize.x });
+    });
+  };
+  readWorld();
   const applySettings = (s: Readonly<Settings>): void => {
     renderer.setPixelRatio(s.graphics.resolution);
     for (const { light, size } of shadowLights) {
@@ -173,11 +183,12 @@ async function main(): Promise<void> {
     {
       data: () => {
         if (!mapData && level instanceof WorldLevel) {
-          const { terrain } = level;
+          const world = level;
+          const { terrain } = world;
           mapData = buildMapData({
             size: terrain.size,
             heightAt: (x, z) => terrain.heightAt(x, z),
-            waterAt: (x, z) => level.waterDepthAt(x, terrain.heightAt(x, z), z) > 0.05,
+            waterAt: (x, z) => world.waterDepthAt(x, terrain.heightAt(x, z), z) > 0.05,
             trailAt,
             groveAt,
           });
@@ -303,6 +314,36 @@ async function main(): Promise<void> {
     .onChange((v: string) => (location.search = v === 'world' ? '' : `?scene=${v}`));
   level.addDebug?.(debug.gui);
 
+  // Troca de mapa com o jogo rodando: o mapa atual sai inteiro do mundo e o outro entra no lugar
+  let swapping = false;
+  const loadMap = async (id: string): Promise<void> => {
+    if (swapping || !(level instanceof WorldLevel)) return;
+    swapping = true;
+    try {
+      const wasOnTitle = !!title?.showing;
+      title?.dispose();
+      title = null;
+      level.dispose();
+      const next = await WorldLevel.load(getMap(id), physics, scene, assets);
+      level = next;
+      scene.add(next.root);
+      player.teleport(next.spawn);
+      waterGuard.setLevel(next);
+      soundTracker.reset();
+      mapData = null;
+      title = await createTitle();
+      if (wasOnTitle) title?.enter();
+      readWorld();
+      applySettings(settings.value);
+      next.addDebug(debug.gui);
+    } finally {
+      swapping = false;
+    }
+  };
+  if (level instanceof WorldLevel) {
+    debug.gui.add({ reload: () => void loadMap((level as WorldLevel).def.id) }, 'reload').name('Recarregar o mapa');
+  }
+
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -316,7 +357,8 @@ async function main(): Promise<void> {
   const loop = new Loop(
     PHYSICS_STEP,
     (dt) => {
-      if (game.mode === 'paused') return;
+      // Na troca de mapa não há chão: a física espera
+      if (game.mode === 'paused' || swapping) return;
       if (input.consume('debug')) physics.debugEnabled = debug.toggle();
       player.fixedUpdate(dt, input, cam.yaw);
       physics.step(dt);

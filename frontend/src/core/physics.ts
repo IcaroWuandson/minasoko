@@ -30,6 +30,30 @@ export class Physics {
     this.world.step();
   }
 
+  /**
+   * Anota os colisores que existem agora. Quem monta algo no mundo marca antes, monta, e pede
+   * com `collidersSince` o que criou, para poder remover tudo depois (ver `remove`).
+   */
+  mark(): ReadonlySet<number> {
+    const handles = new Set<number>();
+    this.world.forEachCollider((c) => handles.add(c.handle));
+    return handles;
+  }
+
+  /** Os colisores criados depois de `mark`. */
+  collidersSince(mark: ReadonlySet<number>): RAPIER.Collider[] {
+    const created: RAPIER.Collider[] = [];
+    this.world.forEachCollider((c) => {
+      if (!mark.has(c.handle)) created.push(c);
+    });
+    return created;
+  }
+
+  /** Tira colisores do mundo (os de um mapa que foi descartado, por exemplo). */
+  remove(colliders: readonly RAPIER.Collider[]): void {
+    for (const c of colliders) this.world.removeCollider(c, false);
+  }
+
   updateDebug(): void {
     this.debugLines.visible = this.debugEnabled;
     if (!this.debugEnabled) return;

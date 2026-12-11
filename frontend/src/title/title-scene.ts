@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import './title-scene.css';
 import type { Assets } from '../core/assets';
 import { Perlin } from '../core/noise';
-import type { Physics } from '../core/physics';
+import type { Physics, RAPIER } from '../core/physics';
+import { disposeObject } from '../render/dispose';
 import type { CameraRig } from '../player/camera-rig';
 import type { NagiAnimator } from '../player/nagi-animator';
 import { SEATED_CUES, SEATED_GESTURES, type SeatedGesture } from '../player/nagi-clips';
@@ -23,6 +24,8 @@ const CAMP_LOOK = { x: -60, y: LAKE.level + 0.75, z: -19.75 };
 const MOGU_SPOT = { x: -61.6, z: -18.5 };
 /** Segundos a mais, depois de a Nagi ficar de pé, até o jogo começar. */
 const LEAVE_TAIL = 0.35;
+
+const WAKE_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const;
 
 /** O que a tela de início precisa do jogador (o PlayerController satisfaz isto). */
 export interface TitlePlayer {
@@ -55,6 +58,10 @@ export interface TitleSceneOptions {
  */
 export class TitleScene {
   readonly fire = new Campfire();
+  /** Tudo o que a tela de início põe no mundo: a fogueira e o Mogu. */
+  private readonly root = new THREE.Group();
+  private colliders: RAPIER.Collider[] = [];
+  private readonly onWake = (): void => this.wake();
   private readonly mogu: MoguPeek;
   private readonly director: TitleDirector;
   private readonly shots: WorldShot[];
@@ -69,6 +76,8 @@ export class TitleScene {
   private readonly probe = new THREE.PerspectiveCamera();
   private readonly point: Vec3 = [0, 0, 0];
   private active = false;
+  private disposed = false;
+  private physics: Physics | null = null;
   /** Passagem para o jogo: null fora dela. */
   private leave: { elapsed: number; duration: number; startedAt: number; done: () => void } | null = null;
   private padWasIdle = true;
@@ -82,10 +91,16 @@ export class TitleScene {
     const terrain = opts.level.terrain;
     const at = new THREE.Vector3(CAMP.fire.x, terrain.heightAt(CAMP.fire.x, CAMP.fire.z), CAMP.fire.z);
     title.fire.object.position.copy(at);
-    opts.scene.add(title.fire.object);
+    title.root.add(title.fire.object);
+    title.physics = physics;
     try {
       const piece = (await loadBuilding(assets, 'campfire')).pieces.get('campfire');
-      if (piece) opts.scene.add(placeBuilding(piece, physics, at, 0.4));
+      // A tela de início pode ter sido descartada enquanto o modelo carregava
+      if (piece && !title.disposed) {
+        const mark = physics.mark();
+        title.root.add(placeBuilding(piece, physics, at, 0.4));
+        title.colliders = physics.collidersSince(mark);
+      }
     } catch (err) {
       // Sem o modelo fica só a chama: a tela de início não deixa de abrir por isso
       console.warn('A fogueira não carregou', err);
@@ -109,15 +124,34 @@ export class TitleScene {
 
     this.mogu = new MoguPeek(MOGU_SPOT, LAKE.level, CAMP.seat);
     this.mogu.object.visible = false;
-    opts.scene.add(this.mogu.object);
+    this.root.add(this.mogu.object);
+    this.root.name = 'title-scene';
+    opts.scene.add(this.root);
 
     this.veil.className = 'title-veil';
     this.caption.className = 'title-caption';
     opts.ui.prepend(this.veil, this.caption);
 
     // Qualquer gesto traz o acampamento e o menu de volta
-    const wake = (): void => this.wake();
-    for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) window.addEventListener(type, wake, { passive: true });
+    for (const type of WAKE_EVENTS) window.addEventListener(type, this.onWake, { passive: true });
+  }
+
+  /**
+   * Tira a tela de início do mundo (fogueira, Mogu, colisores, véu e legenda): o mapa do
+   * acampamento saiu. Depois disso ela não serve mais; para voltar, cria-se outra.
+   */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.active = false;
+    this.leave = null;
+    for (const type of WAKE_EVENTS) window.removeEventListener(type, this.onWake);
+    this.root.removeFromParent();
+    this.physics?.remove(this.colliders);
+    this.colliders = [];
+    disposeObject(this.root);
+    this.veil.remove();
+    this.caption.remove();
   }
 
   /** A tela de início está na frente (inclusive durante a passagem para o jogo). */

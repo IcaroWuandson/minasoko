@@ -12,4 +12,6 @@ export interface Level {
   addDebug?(gui: GUI): void;
   /** Quanto de água tem acima do ponto (m); zero ou negativo = fora d'água. */
   waterDepthAt?(x: number, y: number, z: number): number;
+  /** Tira do mundo o que a fase criou (colisores, malhas, texturas). Depois disso ela não serve mais. */
+  dispose?(): void;
 }
