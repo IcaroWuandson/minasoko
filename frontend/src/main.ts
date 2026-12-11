@@ -21,7 +21,8 @@ import { NagiAnimator } from './player/nagi-animator';
 import { DeepWaterGuard } from './player/deep-water-guard';
 import { PlayerSoundTracker } from './player/player-sound-events';
 import { Hud } from './ui/hud';
-import { TitleScene } from './title/title-scene';
+import { MOGU_SPOT, TitleScene } from './title/title-scene';
+import { MOGU_MODEL_URL, Mogu, moguConfig } from './companion/mogu';
 import { BootScreen } from './ui/boot-screen';
 import { GameMenu } from './ui/game-menu';
 import { MenuSounds } from './ui/menu-sounds';
@@ -48,6 +49,8 @@ async function main(): Promise<void> {
   renderer.setPixelRatio(settings.value.graphics.resolution);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
+  // O Mogu da tela de início é cortado na linha d'água
+  renderer.localClippingEnabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const params = new URLSearchParams(location.search);
   // Sem ?scene= vale o mundo aberto: é ele que aparece atrás da tela de início
@@ -96,6 +99,26 @@ async function main(): Promise<void> {
   scene.add(player.object);
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
+  // O Mogu acompanha a Nagi pelo mundo aberto; sem o modelo, o jogo segue sem ele
+  const mogu =
+    level instanceof WorldLevel
+      ? await assets
+          .loadGLTF(MOGU_MODEL_URL)
+          .then((gltf) => new Mogu(physics, { waterDepth: (x, y, z) => level.waterDepthAt?.(x, y, z) ?? 0 }, level.spawn, gltf, player.collider))
+          .catch((err) => (console.warn('O Mogu não carregou', err), null))
+      : null;
+  if (mogu) scene.add(mogu.object);
+  const scratch = new THREE.Vector3();
+  /** Põe o Mogu ao lado da Nagi (na chegada a um mapa, por exemplo). */
+  const moguBeside = (): void => {
+    if (!mogu) return;
+    const feet = player.feet;
+    const x = feet.x + Math.cos(player.facing) * 1.4;
+    const z = feet.z - Math.sin(player.facing) * 1.4;
+    const y = level instanceof WorldLevel ? level.terrain.heightAt(x, z) + 0.05 : feet.y;
+    mogu.place(scratch.set(x, y, z), player.facing);
+  };
+  moguBeside();
   const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Tela de início: a cena do acampamento só existe no mapa inicial do mundo aberto
@@ -235,6 +258,8 @@ async function main(): Promise<void> {
     }
     storyMusic.stop();
     const playing = game.playing;
+    // No acampamento quem aparece é o Mogu da tela de início, espiando do lago
+    if (mogu) mogu.object.visible = !(game.mode === 'title' && title);
     input.setEnabled(playing);
     hud.setVisible(playing);
     const onTitle = game.mode === 'title';
@@ -262,6 +287,16 @@ async function main(): Promise<void> {
       // No mundo aberto quem a leva de volta (ao acampamento) é a tela de início
       if (!title) player.teleport(level.spawn);
       soundTracker.reset();
+    }
+    // Saindo do acampamento, o Mogu está no lago, onde espiava: vem nadando até ela
+    if (mode === 'playing' && (previous === 'title' || previous === 'story') && title && mogu && level instanceof WorldLevel) {
+      const floor = level.terrain.heightAt(MOGU_SPOT.x, MOGU_SPOT.z);
+      const depth = level.waterDepthAt(MOGU_SPOT.x, floor, MOGU_SPOT.z);
+      const feet = player.feet;
+      mogu.place(
+        scratch.set(MOGU_SPOT.x, floor + Math.max(0.03, depth - moguConfig.floatLine), MOGU_SPOT.z),
+        Math.atan2(feet.x - MOGU_SPOT.x, feet.z - MOGU_SPOT.z),
+      );
     }
     enterMode();
   });
@@ -373,6 +408,8 @@ async function main(): Promise<void> {
         player.teleport(next.spawn);
       }
       waterGuard.setLevel({ spawn: player.feet.clone(), waterDepthAt: (x, y, z) => next.waterDepthAt(x, y, z) });
+      mogu?.setWorld({ waterDepth: (x, y, z) => next.waterDepthAt(x, y, z) });
+      moguBeside();
       gates = new GateWatch(def);
       soundTracker.reset();
       mapData = null;
@@ -448,8 +485,12 @@ async function main(): Promise<void> {
       if (game.mode === 'paused' || swapping) return;
       if (input.consume('debug')) physics.debugEnabled = debug.toggle();
       player.fixedUpdate(dt, input, cam.yaw);
+      // No acampamento o Mogu do jogo espera fora de cena
+      const moguOn = mogu?.object.visible;
+      if (moguOn) mogu!.fixedUpdate(dt, player.feet, player.facing);
       physics.step(dt);
       player.postPhysics();
+      if (moguOn) mogu!.postPhysics();
       waterGuard.fixedUpdate();
       level.sync();
       if (player.object.position.y < -30) player.teleport(level.spawn);
@@ -469,6 +510,7 @@ async function main(): Promise<void> {
         player.render(alpha);
         animator.update(frameDt, player);
         nagi.scarf.update(frameDt, time);
+        if (mogu?.object.visible) mogu.render(alpha, frameDt, time, player.object.position);
         cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
         if (title) {
           title.fire.update(time);
@@ -507,7 +549,7 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds, music, title, loadMap, travel, toTitle } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, mogu, state: game, settings, menu, sounds, music, title, loadMap, travel, toTitle } });
 
   // Tudo pronto e a cena já rodando: a abertura esmaece e o menu entra
   if (boot) {
