@@ -195,6 +195,8 @@ export const SITES: Site[] = [
   { name: 'hospedaria', x: 16, z: -73.5, yaw: 0, halfX: 7.5, halfZ: 6, blend: 8, pieces: [{ model: 'inn', piece: 'inn' }] },
   { name: 'estábulo', x: 9, z: -53, yaw: Math.PI, halfX: 6.5, halfZ: 6, blend: 8, pieces: [{ model: 'stable', piece: 'stable' }] },
   { name: 'casa de banho', x: 25, z: -52, yaw: Math.PI, halfX: 6.5, halfZ: 6.5, blend: 8, pieces: [{ model: 'bathhouse', piece: 'bathhouse' }] },
+  // Na subida do lago para o pagode: o portão do templo, no eixo do pagode
+  { name: 'portão do templo', x: 34, z: -21, yaw: -1.05, halfX: 5, halfZ: 4, blend: 7, pieces: [{ model: 'temple-gate', piece: 'temple-gate' }] },
   // Ponta leste da rua: a loja do comerciante no lado norte e, em frente, a casa geminada
   { name: 'loja do comerciante', x: 32, z: -74, yaw: 0, halfX: 5.5, halfZ: 6, blend: 7, pieces: [{ model: 'merchant-house', piece: 'merchant-house' }] },
   { name: 'casa geminada', x: 42, z: -56, yaw: Math.PI, halfX: 8.5, halfZ: 4.5, blend: 7, pieces: [{ model: 'row-house', piece: 'row-house' }] },
