@@ -5,7 +5,7 @@ import { playerConfig } from '../src/data/config';
 import { DeepWaterGuard } from '../src/player/deep-water-guard';
 import { RetroWater } from '../src/render/retro-water';
 import { HILL, LAKE, SEA_LEVEL, WORLD_SIZE, lakeDistance, siteHeight } from '../src/world/terrain-shape';
-import { SITES, distanceToSite, fromSite } from '../src/world/village-layout';
+import { FORT, SITES, VILLAGE_CENTER, distanceToSite, fromSite } from '../src/world/village-layout';
 import { buildWorldGround, worldWaterDepth, type WorldGround } from '../src/world/world-level';
 import { PlayerSim } from './support/player-sim';
 
@@ -76,7 +76,7 @@ describe('terreno', () => {
     expect(worstGap).toBeLessThan(0.12);
   });
 
-  it('não há montanha alta: colinas de 15 a 20 m em volta do vale e um morro baixo para o santuário', () => {
+  it('não há montanha alta: colinas de 8 a 12 m só na borda do vale e um morro baixo para o santuário', () => {
     const { terrain } = ground;
     const valley = terrain.heightAt(0, -40);
     // O alto das colinas, medido antes do barranco da borda
@@ -86,14 +86,34 @@ describe('terreno', () => {
       for (let r = 60; r <= 116; r += 2) best = Math.max(best, terrain.heightAt(Math.cos(a) * r, Math.sin(a) * r));
       rim = Math.max(rim, best - valley);
     }
-    expect(rim).toBeGreaterThan(12);
-    expect(rim).toBeLessThan(24);
+    expect(rim).toBeGreaterThan(7);
+    expect(rim).toBeLessThan(16);
     let highest = 0;
     for (const h of terrain.heights) highest = Math.max(highest, h);
     expect(highest).toBeLessThan(50); // antes a serra passava de 80 m
-    const hill = terrain.heightAt(HILL.x, HILL.z) - valley;
-    expect(hill).toBeGreaterThan(5);
+    // O morro do santuário, visto da praça da vila
+    const hill = terrain.heightAt(HILL.x, HILL.z) - terrain.heightAt(VILLAGE_CENTER.x, VILLAGE_CENTER.z);
+    expect(hill).toBeGreaterThan(4);
     expect(hill).toBeLessThan(12);
+  });
+
+  it('o fundo do vale é quase plano: ladeira só no morro do santuário, na colina do forte e nas bordas', () => {
+    const { terrain } = ground;
+    const slopes: number[] = [];
+    for (let z = -86; z <= 40; z += 2) {
+      for (let x = -84; x <= 84; x += 2) {
+        if (Math.hypot(x - HILL.x, z - HILL.z) < HILL.radius * 1.05) continue;
+        if (Math.hypot(x - FORT.x, z - FORT.z) < 38) continue;
+        if (lakeDistance(x, z) < 1.25) continue; // a bacia do lago
+        if (terrain.heightAt(x, z) < 2.5) continue; // a praia
+        slopes.push(terrain.slopeAt(x, z));
+      }
+    }
+    slopes.sort((a, b) => a - b);
+    expect(slopes.length).toBeGreaterThan(2500);
+    expect(slopes[slopes.length >> 1]).toBeLessThan(4);
+    expect(slopes[Math.floor(slopes.length * 0.9)]).toBeLessThan(14);
+    expect(slopes[slopes.length - 1]).toBeLessThan(36); // nada que a Nagi não suba andando
   });
 
   it('os terrenos das construções não se sobrepõem', () => {
@@ -113,10 +133,16 @@ describe('terreno', () => {
     for (const site of SITES) {
       const y = siteHeight(site);
       expect(y, site.name).toBeGreaterThan(SEA_LEVEL + 1.5);
-      for (const [lx, lz] of [[0, 0], [site.halfX - 1, site.halfZ - 1], [-(site.halfX - 1), site.halfZ - 1], [site.halfX - 1, -(site.halfZ - 1)], [-(site.halfX - 1), -(site.halfZ - 1)]]) {
+      // Num aterro da margem o chão de fora cai logo para a água: mede mais para dentro
+      const inX = Math.max(0, site.halfX - (site.shore ? 2.2 : 1));
+      const inZ = Math.max(0, site.halfZ - (site.shore ? 2.2 : 1));
+      for (const [lx, lz] of [[0, 0], [inX, inZ], [-inX, inZ], [inX, -inZ], [-inX, -inZ]]) {
         const p = fromSite(site, lx, lz);
-        expect(terrain.heightAt(p.x, p.z), site.name).toBeCloseTo(y, 1);
-        expect(lakeDistance(p.x, p.z), `${site.name} longe da margem do lago`).toBeGreaterThan(1.5);
+        // Os aterros da margem são menores que duas células da grade: a borda arredonda um pouco
+        expect(Math.abs(terrain.heightAt(p.x, p.z) - y), site.name).toBeLessThan(site.shore ? 0.15 : 0.05);
+        // Só os aterros da margem (moinho, quiosque) encostam no lago, e ficam acima da água
+        if (site.shore) expect(y, `${site.name} acima do lago`).toBeGreaterThan(LAKE.level + 0.3);
+        else expect(lakeDistance(p.x, p.z), `${site.name} longe da margem do lago`).toBeGreaterThan(1.5);
         expect(worldWaterDepth(terrain, p.x, y, p.z), site.name).toBeLessThanOrEqual(0);
       }
     }

@@ -88,7 +88,8 @@ render/    retro-material.ts (estilo PS2: luz difusa + textura), retro-water.ts,
 world/     world-level.ts (recorte de mundo), terrain-shape.ts (relevo por Perlin noise), terrain.ts (grade +
            colisão), terrain-mesh.ts (malha e texturas), forest.ts (onde nascem as árvores, instâncias e
            colisores), ground-cover.ts (trilhas e bosques), buildings.ts (carrega as construções) e building-collision.ts (um colisor
-           convexo por sólido da colisão delas), village-layout.ts (onde fica cada construção), test-level.ts (fase de teste),
+           convexo por sólido da colisão delas), village-layout.ts (onde fica cada construção, por bairro), paths.ts (caminhos desenhados: pintam o chão, abrem a mata e
+           viram rampa) e village-paths.ts (a estrada e as trilhas de Minasoko), test-level.ts (fase de teste),
            model-viewer-level.ts (visualizador), level-loader.ts (lê nomes do .glb)
 ui/        HUD, menus, diálogos
 data/      config ajustável, nagi-skeleton.json (gerado pelo Blender), itens, inimigos e fases
@@ -150,7 +151,7 @@ Cada fase termina com algo jogável. Detalhes em [mecânicas](docs/design/mechan
 
 1. **Movimento** ✅: andar, correr, pular, degraus, rampas, câmera sem atravessar parede, agachar, pendurar e subir bordas. *Pronta quando andar pela vila parecer bom.*
 2. **Personagem** (aguardando aprovação): Nagi com esqueleto e 11 animações feitas em código, lenço com vento por Perlin noise. *Pronta quando nenhuma troca de animação "estalar".*
-   - **Troca de assets em andamento** (retrô realista): Nagi ✅ → terreno e água ✅ → pinheiro-negro (aguardando aprovação) → construções do Japão feudal e relevo de colinas ✅ → segundo lote de construções (casa do chefe, oficina, torre do sino, torii, lanterna, cerca, poço) ✅ → outras árvores (cedro, bordo, bambu; aguardando aprovação) → terceiro lote de construções (19 modelos: pouso do norte, pescadores, portão de templo e castelo; aguardando aprovação, parte ainda fora do mapa) → pássaros → animais → Mogu e inimigos.
+   - **Troca de assets em andamento** (retrô realista): Nagi ✅ → terreno e água ✅ → pinheiro-negro (aguardando aprovação) → construções do Japão feudal e relevo de colinas ✅ → segundo lote de construções (casa do chefe, oficina, torre do sino, torii, lanterna, cerca, poço) ✅ → outras árvores (cedro, bordo, bambu; aguardando aprovação) → terceiro lote de construções (19 modelos: pouso do norte, pescadores, portão de templo e castelo; aguardando aprovação) → mapa principal repaginado (bairros, caminhos de terra batida, vale plano; aguardando aprovação) → pássaros → animais → Mogu e inimigos.
 3. **Água e Mogu**: módulo de Perlin noise, água com ondas, raso e fundo, Mogu seguindo, montaria, resgate e prato d'água. *Pronta quando atravessar a vila com o Mogu for natural.*
 4. **Maré**: ciclo automático, sino que controla o nível, objetos que boiam. *Pronta quando um caminho só existir na maré baixa e o jogador perceber sozinho.*
 5. **Combate**: espada, vida, knockback, invencibilidade, trava de mira, kunai. *Pronta quando bater num boneco de treino for satisfatório.*

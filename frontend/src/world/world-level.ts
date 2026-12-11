@@ -37,6 +37,7 @@ export function buildWorldGround(physics: Physics, def: MapDefinition = MINASOKO
     seaLevel: def.seaLevel,
     waterDepth: (x, y, z) => waterDepth(def.waters, waterMasks, terrain, x, y, z),
     clearings: worldClearings(spawn, def),
+    trailAt: def.trailAt,
     ...def.trees,
   });
   addTreeColliders(physics, trees);
@@ -183,6 +184,7 @@ export class WorldLevel implements Level {
         seaLevel: def.seaLevel,
         lakes: def.waters.flatMap((w, i) => (w.muddy ? [{ mask: ground.waterMasks[i], level: w.level }] : [])),
         yardAt: (x, z) => yardOf(def.sites, x, z),
+        trailAt: def.trailAt,
         look: def.ground,
       }),
     );

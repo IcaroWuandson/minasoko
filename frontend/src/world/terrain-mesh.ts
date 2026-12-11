@@ -55,10 +55,13 @@ export function createTerrainMesh(
     lakes?: LakeShore[];
     /** Chão batido em volta das construções (0 a 1). Sem isto, o da vila de Minasoko. */
     yardAt?: (x: number, z: number) => number;
+    /** Caminhos de terra (0 a 1). Sem isto, as trilhas de ruído. */
+    trailAt?: (x: number, z: number) => number;
     look?: GroundLook;
   },
 ): THREE.Mesh {
   const yardOf = opts.yardAt ?? yardAt;
+  const trailOf = opts.trailAt ?? trailAt;
   const look = opts.look ?? {};
   const tone = new THREE.Color(look.tint ?? '#ffffff');
   const swap = look.grassTo ? { dirt: 1, rock: 2, sand: 3 }[look.grassTo] : 0;
@@ -90,10 +93,12 @@ export function createTerrainMesh(
       rock *= 1 - 0.7 * smoothstep(-0.05, 0.3, moss) * (1 - smoothstep(40, 54, slope));
       let sand = 1 - smoothstep(opts.seaLevel + 0.9, opts.seaLevel + 2.2, h + patch * 0.8);
       // Terra: ladeiras, poucas manchas e trilhas finas (onde um ruído largo cruza o zero)
-      const trail = trailAt(x, z);
+      const trail = trailOf(x, z);
       // ...e o chão batido em volta das construções
       const yard = yardOf(x, z) * (0.75 + 0.25 * patch);
-      let dirt = Math.max(smoothstep(21, 31, slope), smoothstep(0.34, 0.5, patch) * 0.7, trail * 0.9, yard);
+      // Com caminhos desenhados, as manchas soltas quase somem: terra batida é sinal de caminho
+      const drawn = opts.trailAt !== undefined;
+      let dirt = Math.max(smoothstep(21, 31, slope), smoothstep(0.34, 0.5, patch) * (drawn ? 0.25 : 0.7), trail * (drawn ? 1 : 0.9), yard);
       let shade = 1;
       for (const lake of lakes) {
         if (lake.near[i] === 0) continue;

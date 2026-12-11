@@ -103,6 +103,7 @@ Luz e hora do dia:
 | Loja de comerciante (*machiya*) | aguardando aprovação | [merchant-house.png](../previews/merchant-house.png) |
 | Tralha da vila (carroça, barris, fardos, varal de arroz, monte de feno, quadro de avisos) | aguardando aprovação | [village-props.png](../previews/village-props.png) |
 | Forno de cerâmica (*noborigama*) | aguardando aprovação | [kiln.png](../previews/kiln.png) |
+| Mapa principal (Minasoko por bairros, caminhos de terra batida, vale plano) | aguardando aprovação | [planta](../previews/world-map.png), [vista aérea](../previews/world-main-map.png), [bairros](../previews/world-main-map-districts.png) |
 
 Próximos, nesta ordem: outras árvores (cedro, bordo, bambu) → pássaros → animais → refazer Mogu e
 inimigos.

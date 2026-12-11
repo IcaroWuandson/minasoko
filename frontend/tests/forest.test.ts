@@ -11,7 +11,7 @@ import {
   type TreeSpeciesId,
   type TreeSpot,
 } from '../src/world/forest';
-import { trailAt } from '../src/world/ground-cover';
+import { villageTrailAt } from '../src/world/village-paths';
 import { HILL, SEA_LEVEL, lakeDistance } from '../src/world/terrain-shape';
 import { SITES, distanceToSite } from '../src/world/village-layout';
 import { buildWorldGround, worldClearings, worldWaterDepth, type WorldGround } from '../src/world/world-level';
@@ -94,10 +94,11 @@ describe('mata do recorte de mundo', () => {
       seaLevel: SEA_LEVEL,
       waterDepth: (x, y, z) => worldWaterDepth(ground.terrain, x, y, z),
       clearings: worldClearings(ground.spawn),
+      trailAt: villageTrailAt,
       ...MINASOKO_TREES,
     });
     expect(again).toEqual(ground.trees);
-    const range: Record<TreeSpeciesId, [number, number]> = { pine: [40, 160], cedar: [160, 400], maple: [15, 50], bamboo: [150, 330] };
+    const range: Record<TreeSpeciesId, [number, number]> = { pine: [40, 160], cedar: [160, 400], maple: [15, 90], bamboo: [150, 330] };
     for (const species of TREE_SPECIES_IDS) {
       const mine = of(species);
       expect(mine.length, species).toBeGreaterThanOrEqual(range[species][0]);
@@ -113,7 +114,7 @@ describe('mata do recorte de mundo', () => {
       expect(up(t)).toBeGreaterThan(1.7);
       expect(worldWaterDepth(terrain, t.x, t.y, t.z)).toBeLessThanOrEqual(0);
       expect(terrain.slopeAt(t.x, t.z)).toBeLessThanOrEqual(t.species === 'cedar' ? 36 : 27);
-      expect(trailAt(t.x, t.z)).toBeLessThanOrEqual(0.25);
+      expect(villageTrailAt(t.x, t.z)).toBeLessThanOrEqual(0.25);
       expect(Math.hypot(t.x - spawn.x, t.z - spawn.z)).toBeGreaterThanOrEqual(7);
     }
   });
@@ -147,7 +148,7 @@ describe('mata do recorte de mundo', () => {
   it('cedro é das colinas e do morro do santuário', () => {
     const cedars = of('cedar');
     for (const t of cedars) expect(up(t) > 11 || onShrineHill(t), `cedro em ${t.x.toFixed(0)}, ${t.z.toFixed(0)}`).toBe(true);
-    expect(cedars.filter((t) => up(t) > 20).length).toBeGreaterThan(30); // sobe as colinas
+    expect(cedars.filter((t) => up(t) > 15).length).toBeGreaterThan(30); // sobe as colinas
     expect(cedars.filter(onShrineHill).length).toBeGreaterThan(8); // e cerca o santuário
     // a mata das colinas é de cedro, não de pinheiro
     expect(of('pine').filter((t) => up(t) > 15).length).toBeLessThan(cedars.length / 8);

@@ -203,7 +203,7 @@ async function main(): Promise<void> {
             size: terrain.size,
             heightAt: (x, z) => terrain.heightAt(x, z),
             waterAt: (x, z) => world.waterDepthAt(x, terrain.heightAt(x, z), z) > 0.05,
-            trailAt,
+            trailAt: world.def.trailAt ?? trailAt,
             groveAt,
           });
         }
