@@ -4,6 +4,7 @@ import '@fontsource/yuji-syuku/japanese-400.css';
 import './game-menu.css';
 import type { SettingsStore } from '../core/settings';
 import { keyCommand, PadNavigator, ScreenStack, type NavCommand } from './menu-nav';
+import type { MenuSound, MenuSounds } from './menu-sounds';
 import { HelpScreen } from './screens/help-screen';
 import { ListScreen } from './screens/list-screen';
 import { MapScreen, type MapProvider } from './screens/map-screen';
@@ -49,6 +50,7 @@ export class GameMenu {
     private readonly host: MenuHost,
     private readonly settings: SettingsStore,
     map: MapProvider,
+    private readonly sounds: MenuSounds | null = null,
   ) {
     const settingsScreen = new SettingsScreen(settings);
     const helpScreen = new HelpScreen(settings);
@@ -107,6 +109,7 @@ export class GameMenu {
     this.pad.reset(currentPad());
     this.root.dataset.mode = mode;
     this.root.classList.add('open');
+    this.sounds?.play('open');
     this.render();
   }
 
@@ -115,6 +118,7 @@ export class GameMenu {
     this.open = false;
     this.stack.top.close?.();
     this.root.classList.remove('open');
+    this.sounds?.play('close');
   }
 
   /** Todo frame, com o menu aberto: lê o controle. */
@@ -131,7 +135,10 @@ export class GameMenu {
       if (this.mode === 'paused') this.host.resume();
       return;
     }
-    if (this.stack.top.command(cmd)) return;
+    if (this.stack.top.command(cmd)) {
+      this.sounds?.play(COMMAND_SOUND[cmd]);
+      return;
+    }
     if (cmd === 'back') this.back();
   }
 
@@ -144,6 +151,7 @@ export class GameMenu {
   private back(): void {
     const leaving = this.stack.top;
     if (this.stack.pop()) {
+      this.sounds?.play('back');
       leaving.close?.();
       this.render();
     } else if (this.mode === 'paused') {
@@ -155,6 +163,8 @@ export class GameMenu {
     // A tecla que abriu o menu (ex.: Esc sem o mouse preso) não pode também fechá-lo
     if (!this.open || e.timeStamp <= this.shownAt) return;
     if (this.stack.top.rawKey?.(e)) {
+      // Troca de tecla: aceita ou desiste soa como confirmar; tecla reservada, como recusa
+      this.sounds?.play(this.root.querySelector('.settings-key.waiting') ? 'deny' : 'confirm');
       e.preventDefault();
       return;
     }
@@ -197,9 +207,33 @@ export class GameMenu {
     this.root.append(el('div', 'menu-veil'), scroll);
     // Um botão clicado não deve guardar o foco do navegador: Enter e Espaço são do menu
     this.root.addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
+    // Sons do mouse: passar por cima de outra opção, clicar num botão, arrastar uma barra
+    let hovered: Element | null = null;
+    this.root.addEventListener('pointerover', (e) => {
+      const target = (e.target as Element).closest('.menu-item, .settings-row, .settings-tab, .menu-back');
+      if (target && target !== hovered) this.sounds?.play('move');
+      hovered = target;
+    });
+    this.root.addEventListener('click', (e) => {
+      // Se o clique fechou o menu, o som de fechar já basta
+      if (this.open && (e.target as Element).closest('button:not(.menu-back)')) this.sounds?.play('confirm');
+    });
+    this.root.addEventListener('input', () => this.sounds?.play('adjust'));
     parent.append(this.root);
   }
 }
+
+const COMMAND_SOUND: Record<NavCommand, MenuSound> = {
+  up: 'move',
+  down: 'move',
+  left: 'adjust',
+  right: 'adjust',
+  prev: 'move',
+  next: 'move',
+  confirm: 'confirm',
+  back: 'back',
+  close: 'close',
+};
 
 function currentPad(): Gamepad | null {
   return navigator.getGamepads?.().find((p) => p && p.connected) ?? null;

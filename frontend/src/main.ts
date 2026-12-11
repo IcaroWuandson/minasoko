@@ -19,6 +19,7 @@ import { NagiAnimator } from './player/nagi-animator';
 import { DeepWaterGuard } from './player/deep-water-guard';
 import { Hud } from './ui/hud';
 import { GameMenu } from './ui/game-menu';
+import { MenuSounds } from './ui/menu-sounds';
 import { applyTheme } from './ui/theme';
 import { buildMapData, type MapData } from './world/map-data';
 import { groveAt, trailAt } from './world/ground-cover';
@@ -141,6 +142,7 @@ async function main(): Promise<void> {
       },
       player: () => ({ x: player.object.position.x, z: player.object.position.z, facing: player.visualFacing }),
     },
+    new MenuSounds(audio.context, audio.channelInput('sfx')),
   );
   let openMap = false; // a tecla do mapa pausa já abrindo o mapa
   const enterMode = (): void => {

@@ -11,8 +11,17 @@ export class Audio {
   /** Sons tocando agora, com o volume pedido, para o ajuste do menu valer na hora. */
   private readonly live = new Map<THREE.Audio<AudioNode>, { volume: number; channel: AudioChannel }>();
 
+  /** Um ganho por canal, para sons sintetizados (ex.: os do menu) obedecerem aos mesmos volumes. */
+  private readonly channelGain: Record<AudioChannel, GainNode>;
+
   constructor(camera: THREE.Camera) {
     camera.add(this.listener);
+    const make = (): GainNode => {
+      const gain = this.listener.context.createGain();
+      gain.connect(this.listener.getInput());
+      return gain;
+    };
+    this.channelGain = { music: make(), sfx: make() };
     // Navegadores só liberam áudio após um gesto do usuário
     const unlock = () => {
       void this.listener.context.resume();
@@ -28,7 +37,18 @@ export class Audio {
     this.listener.setMasterVolume(master);
     this.channelVolume.music = music;
     this.channelVolume.sfx = sfx;
+    this.channelGain.music.gain.value = music;
+    this.channelGain.sfx.gain.value = sfx;
     for (const [sound, s] of this.live) sound.setVolume(s.volume * this.channelVolume[s.channel]);
+  }
+
+  get context(): AudioContext {
+    return this.listener.context;
+  }
+
+  /** Onde ligar um som feito à mão com Web Audio para ele sair pelo canal, já com os volumes. */
+  channelInput(channel: AudioChannel): AudioNode {
+    return this.channelGain[channel];
   }
 
   load(url: string): Promise<AudioBuffer> {
