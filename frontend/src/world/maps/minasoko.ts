@@ -108,4 +108,6 @@ export const MINASOKO: MapDefinition = {
   mood: { day: DAY, dusk: DUSK },
   trees: MINASOKO_TREES,
   gates: [{ id: 'norte', site: 'portão do norte', to: { map: 'iwane', gate: 'sul' } }],
+  // O lago é a casa do Mogu e o fundo da tela de início: os Afogados ficam no mar
+  enemies: { avoid: [{ x: LAKE.x, z: LAKE.z, radius: LAKE.radius + 14 }] },
 };

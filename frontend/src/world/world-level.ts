@@ -9,6 +9,8 @@ import { RetroSky } from '../render/retro-sky';
 import { RetroWater } from '../render/retro-water';
 import { wind } from '../render/wind';
 import { Animals, loadAnimalModels, type AnimalModels, type Obstacle } from '../wildlife/animals';
+import { Enemies, loadEnemyModels, type EnemyModels } from '../enemies';
+import { gateSiteOf } from './gates';
 import { Birds, loadBirdModels, type BirdModels } from '../wildlife/birds';
 import { Forest, TREE_SPECIES, addTreeColliders, loadTreeModels, scatterTrees, type TreeModels, type TreeSpot } from './forest';
 import { GRASS_MODEL_URL, Grass, scatterGrass } from './grass';
@@ -163,6 +165,7 @@ export class WorldLevel implements Level {
   private readonly grass: Grass;
   readonly birds: Birds;
   readonly animals: Animals;
+  readonly enemies: Enemies;
   private readonly sky: RetroSky;
   private readonly sun: THREE.DirectionalLight;
   private readonly ambient: THREE.HemisphereLight;
@@ -178,7 +181,7 @@ export class WorldLevel implements Level {
 
   static async load(def: MapDefinition, physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
     const names = [...new Set(def.sites.flatMap((s) => s.pieces.map((p) => p.model)))];
-    const [textures, trees, rocks, grass, birds, animals, ...models] = await Promise.all([
+    const [textures, trees, rocks, grass, birds, animals, enemies, ...models] = await Promise.all([
       loadTerrainTextures(),
       loadTreeModels((url) => assets.loadGLTF(url)),
       loadRockModels((url) => assets.loadGLTF(url)),
@@ -188,6 +191,7 @@ export class WorldLevel implements Level {
       }),
       loadBirdModels((url) => assets.loadGLTF(url)),
       loadAnimalModels((url) => assets.loadGLTF(url)),
+      loadEnemyModels((url) => assets.loadGLTF(url)),
       // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
       ...names.map((name) =>
         loadBuilding(assets, name).catch((err) => {
@@ -196,7 +200,7 @@ export class WorldLevel implements Level {
         }),
       ),
     ]);
-    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds, animals);
+    return new WorldLevel(def, physics, scene, textures, trees, models.filter((m): m is BuildingModel => m !== null), rocks, grass, birds, animals, enemies);
   }
 
   constructor(
@@ -210,6 +214,7 @@ export class WorldLevel implements Level {
     grass: GLTF | null = null,
     birds: BirdModels = {},
     animals: AnimalModels = {},
+    enemies: EnemyModels = {},
   ) {
     const day = def.mood.day;
     // Tudo o que este construtor põe na física é deste mapa, e sai junto com ele
@@ -291,6 +296,17 @@ export class WorldLevel implements Level {
     });
     this.root.add(this.animals.object);
 
+    this.enemies = new Enemies(enemies, {
+      terrain: this.terrain,
+      waterDepth: (x, y, z) => waterDepth(def.waters, ground.waterMasks, this.terrain, x, y, z),
+      sites: def.sites,
+      gates: def.gates.map((gate) => gateSiteOf(def, gate)),
+      ...groundObstacles(ground),
+      spawn: this.spawn,
+      ...def.enemies,
+    });
+    this.root.add(this.enemies.object);
+
     this.backdrop = new DistantBackdrop({ ...def.backdrop, haze: day.fog, sunDir: day.sunDir });
     this.root.add(this.backdrop.object);
 
@@ -350,6 +366,7 @@ export class WorldLevel implements Level {
     this.aimSun(this.focus);
     this.birds.update(frameDt, time, player ?? null, camera.getWorldPosition(this.eye));
     this.animals.update(frameDt, time, player ?? null, this.eye);
+    this.enemies.update(frameDt, time, this.eye);
   }
 
   /** Opção "Grama" das configurações. */

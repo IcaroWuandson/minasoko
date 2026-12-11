@@ -1,0 +1,185 @@
+{
+  "generatedBy": "tools/blender/build-nure-onna.py",
+  "measures": {
+    "height": 1.513,
+    "tailLength": 3.6,
+    "tailSpacing": 0.45,
+    "tailFirst": 0.15,
+    "tailRadius": 0.16,
+    "hips": 0.8,
+    "eyes": 1.388
+  },
+  "bones": [
+    {
+      "name": "hips",
+      "parent": null,
+      "position": [
+        0.0,
+        0.8,
+        0.0
+      ]
+    },
+    {
+      "name": "spine",
+      "parent": "hips",
+      "position": [
+        0.0,
+        0.08,
+        0.0
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "spine",
+      "position": [
+        0.0,
+        0.14,
+        0.0
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "position": [
+        0.0,
+        0.25,
+        0.0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.06,
+        0.0
+      ]
+    },
+    {
+      "name": "upperArm_L",
+      "parent": "chest",
+      "position": [
+        0.15,
+        0.2,
+        0.0
+      ]
+    },
+    {
+      "name": "forearm_L",
+      "parent": "upperArm_L",
+      "position": [
+        0.0,
+        -0.26,
+        0.0
+      ]
+    },
+    {
+      "name": "hand_L",
+      "parent": "forearm_L",
+      "position": [
+        0.0,
+        -0.23,
+        0.0
+      ]
+    },
+    {
+      "name": "upperArm_R",
+      "parent": "chest",
+      "position": [
+        -0.15,
+        0.2,
+        0.0
+      ]
+    },
+    {
+      "name": "forearm_R",
+      "parent": "upperArm_R",
+      "position": [
+        0.0,
+        -0.26,
+        0.0
+      ]
+    },
+    {
+      "name": "hand_R",
+      "parent": "forearm_R",
+      "position": [
+        0.0,
+        -0.23,
+        0.0
+      ]
+    },
+    {
+      "name": "tail_1",
+      "parent": "hips",
+      "position": [
+        0.0,
+        -0.1487,
+        -0.017
+      ]
+    },
+    {
+      "name": "tail_2",
+      "parent": "tail_1",
+      "position": [
+        0.0,
+        -0.3719,
+        -0.2376
+      ]
+    },
+    {
+      "name": "tail_3",
+      "parent": "tail_2",
+      "position": [
+        0.0,
+        -0.1393,
+        -0.4189
+      ]
+    },
+    {
+      "name": "tail_4",
+      "parent": "tail_3",
+      "position": [
+        0.0,
+        -0.0104,
+        -0.45
+      ]
+    },
+    {
+      "name": "tail_5",
+      "parent": "tail_4",
+      "position": [
+        0.0,
+        -0.013,
+        -0.45
+      ]
+    },
+    {
+      "name": "tail_6",
+      "parent": "tail_5",
+      "position": [
+        0.0,
+        -0.0183,
+        -0.45
+      ]
+    },
+    {
+      "name": "tail_7",
+      "parent": "tail_6",
+      "position": [
+        0.0,
+        -0.024,
+        -0.45
+      ]
+    },
+    {
+      "name": "tail_8",
+      "parent": "tail_7",
+      "position": [
+        0.0,
+        -0.0323,
+        -0.45
+      ]
+    }
+  ]
+}

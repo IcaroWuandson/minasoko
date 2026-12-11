@@ -78,7 +78,7 @@ def _cube(side, material):
 
 
 def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout=False, pose=None,
-           required=BIPED, measures=None, face=None):
+           required=BIPED, measures=None, face=None, face_size=None, torso=None, pose_top=False):
     """
     Fecha um personagem.
       build_mesh  função sem argumentos que devolve o MeshBuilder (é chamada duas vezes: modelo e prévia)
@@ -90,6 +90,10 @@ def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout
       required    ossos obrigatórios (BIPED, ou UPPER para quem não tem pernas)
       measures    medidas a mais para o .json (a altura entra sozinha)
       face        (x, y, z) do meio do rosto, para o close (padrão: o osso `head`, um pouco acima)
+      face_size   metros enquadrados no close do rosto (padrão: pela altura da cabeça)
+      torso       (x, y, z, tamanho): troca as vistas de frente e de costas por closes desse ponto
+                  (para quem é comprido demais para o corpo inteiro mostrar alguma coisa)
+      pose_top    a segunda vista da pose é de cima (para ver ondulação no chão)
     Gera:  assets-src/<nome>.blend · frontend/public/assets/models/<nome>.glb ·
            frontend/src/data/<nome>-skeleton.json · docs/previews/<nome>.png
            (em cima: descanso, de três quartos, de frente, de lado e de costas; embaixo: na pose,
@@ -110,6 +114,10 @@ def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout
     low = min(v.y for v in mb.verts)
     wide = max(abs(v.x) for v in mb.verts)
     deep = max(abs(v.z) for v in mb.verts)
+    back = min(v.z for v in mb.verts)
+    front = max(v.z for v in mb.verts)
+    # A cabeça acaba pouco acima do osso: quem carrega lança ou chapéu alto não estica o close
+    crown = min(top, next(b[2] for b in bones if b[0] == 'head')[1] + 0.34)
     size = {'height': round(top, 3), **(measures or {})}
     export.write_json(
         os.path.join(ROOT, 'frontend', 'src', 'data', f'{name}-skeleton.json'),
@@ -119,7 +127,7 @@ def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout
     glb = export.export_glb(os.path.join(ROOT, 'frontend', 'public', 'assets', 'models', f'{name}.glb'), [arm_obj, mesh_obj])
 
     # Prévia: um segundo boneco, na pose, ao lado (não vai para o .glb nem para o .blend)
-    frame = max(top, 2 * (wide + 0.42), 2 * deep) * 1.16
+    frame = max(top, 2 * (wide + 0.42), front - back) * 1.16
     gap = frame * 3
     twin_mesh = build_mesh().to_object(f'{name}-pose', material)
     twin_arm = rig.build_armature(f'{name}-pose-rig', bones)
@@ -136,12 +144,13 @@ def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout
         cubes.append(cube)
     rest_only = [twin_mesh, cubes[1]]
     twin_only = [mesh_obj, cubes[0]]
-    mid = (0.0, 0.0, top * 0.5)
-    twin = (gap, 0.0, top * 0.5)
+    middle = -(front + back) / 2  # o z do jogo é o -y do Blender
+    mid = (0.0, middle, top * 0.5)
+    twin = (gap, middle, top * 0.5)
     head = next(b[2] for b in bones if b[0] == 'head')
-    fx, fy, fz = face or (0.0, head[1] + (top - head[1]) * 0.45, head[2])
+    fx, fy, fz = face or (0.0, head[1] + (crown - head[1]) * 0.45, head[2])
     close = (fx, -fz, fy)
-    close_size = max((top - head[1]) * 2.6, 0.3)
+    close_size = face_size or max((crown - head[1]) * 2.6, 0.3)
     tiles = [
         dict(az=-35, el=8, center=mid, size=frame, hide=rest_only),
         dict(az=0, el=4, center=mid, size=frame, hide=rest_only),
@@ -152,6 +161,12 @@ def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout
         dict(az=0, el=2, center=close, size=close_size, hide=rest_only),
         dict(az=45, el=10, center=close, size=close_size, hide=rest_only),
     ]
+    if torso:
+        tx, ty, tz, tsize = torso
+        tiles[1] = dict(az=0, el=4, center=(tx, -tz, ty), size=tsize, hide=rest_only)
+        tiles[3] = dict(az=180, el=4, center=(tx, -tz, ty), size=tsize, hide=rest_only)
+    if pose_top:
+        tiles[5] = dict(az=90, el=72, center=twin, size=frame, hide=twin_only)
     png = os.path.join(ROOT, 'docs', 'previews', f'{name}.png')
     os.makedirs(os.path.dirname(png), exist_ok=True)
     # Um render por vez: vários scripts podem estar rodando juntos
@@ -165,7 +180,7 @@ def finish(name, build_mesh, bones, image, *, tris=(1500, 2500), tex=256, cutout
     if not tris[0] <= mb.triangles <= tris[1]:
         print(f'{tag} AVISO fora do orcamento: {mb.triangles} triangulos (de {tris[0]} a {tris[1]})')
     if abs(low) > 0.012:
-        print(f'{tag} AVISO os pes nao estao no chao: ponto mais baixo em y = {low:.3f}')
+        print(f'{tag} AVISO o modelo nao encosta no chao: ponto mais baixo em y = {low:.3f}')
     w, hgt = image.size
     if max(w, hgt) > tex:
         print(f'{tag} AVISO textura maior que {tex} px: {w}x{hgt}')
