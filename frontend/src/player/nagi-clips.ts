@@ -28,6 +28,10 @@ export type NagiClipName =
   | 'land'
   | 'landRun'
   | 'roll'
+  | 'flip'
+  | 'attack1'
+  | 'attack2'
+  | 'attack3'
   | 'hang'
   | 'shimmy'
   | 'climb';
@@ -761,6 +765,169 @@ const rollRise: Pose = {
   forearm_R: [-30, 0, 0],
 };
 
+// Mortal no ar: só o corpo fechado; a volta em si é o animador que dá, girando o corpo inteiro
+const flipTuck = with_(TUCK, {
+  spine: [30, 0, 0],
+  chest: [22, 0, 0],
+  neck: [14, 0, 0],
+  head: [18, 0, 0],
+  upperArm_L: [-52, 0, 20],
+  upperArm_R: [-48, 0, -20],
+  forearm_L: [-95, 0, 0],
+  forearm_R: [-92, 0, 0],
+});
+const flipTuckB = with_(flipTuck, { thigh_L: [-118, 0, 8], thigh_R: [-124, 0, -8], spine: [33, 0, 0] });
+
+// Golpes. A lâmina fica na mão direita e sai do punho para a frente; o pulso (hand_R x) a deita
+// na direção do braço. O corte vem do giro do tronco (y) e do braço abrindo e fechando (z).
+// Base: pé esquerdo à frente, joelhos soltos, mão esquerda em guarda.
+const STANCE: Pose = {
+  hipsY: -0.07,
+  thigh_L: [-24, 0, 6],
+  shin_L: [30, 0, 0],
+  foot_L: [-6, 0, 0],
+  thigh_R: [14, 0, -8],
+  shin_R: [22, 0, 0],
+  foot_R: [-8, 0, 0],
+  upperArm_L: [-28, 0, 16],
+  forearm_L: [-95, 0, 0],
+  hand_R: [70, 0, 0],
+};
+// 1: corte horizontal da direita para a esquerda
+const slash1Ready = with_(STANCE, {
+  hips: [0, -8, 0],
+  spine: [6, -8, 0],
+  chest: [0, -10, 0],
+  head: [-4, 22, 0],
+  upperArm_R: [-45, 0, -40],
+  forearm_R: [-60, 0, 0],
+});
+const slash1Windup = with_(STANCE, {
+  hips: [0, -14, 0],
+  spine: [4, -16, 0],
+  chest: [0, -24, 0],
+  head: [-4, 48, 0],
+  upperArm_R: [-70, 0, -78],
+  forearm_R: [-22, 0, 0],
+  upperArm_L: [-40, 0, 10],
+});
+const slash1Cut = with_(STANCE, {
+  hipsY: -0.1,
+  hips: [0, 4, 0],
+  spine: [10, 6, 0],
+  chest: [0, 12, 0],
+  head: [-6, -18, 0],
+  upperArm_R: [-82, 0, -12],
+  forearm_R: [-12, 0, 0],
+  upperArm_L: [-10, 0, 22],
+});
+const slash1Follow = with_(STANCE, {
+  hipsY: -0.1,
+  hips: [0, 12, 0],
+  spine: [10, 14, 0],
+  chest: [0, 24, 0],
+  head: [-6, -44, 0],
+  upperArm_R: [-78, 0, 40],
+  forearm_R: [-18, 0, 0],
+  upperArm_L: [10, 0, 24],
+  forearm_L: [-70, 0, 0],
+});
+const slash1Recover = with_(STANCE, {
+  hips: [0, 6, 0],
+  spine: [6, 8, 0],
+  chest: [0, 12, 0],
+  head: [-4, -24, 0],
+  upperArm_R: [-55, 0, 22],
+  forearm_R: [-55, 0, 0],
+});
+// 2: volta de revés, da esquerda para a direita
+const slash2Windup = with_(STANCE, {
+  hipsY: -0.09,
+  hips: [0, 14, 0],
+  spine: [8, 16, 0],
+  chest: [0, 28, 0],
+  head: [-6, -50, 0],
+  upperArm_R: [-84, 0, 48],
+  forearm_R: [-24, 0, 0],
+  upperArm_L: [6, 0, 22],
+  forearm_L: [-60, 0, 0],
+});
+const slash2Cut = with_(STANCE, {
+  hipsY: -0.1,
+  hips: [0, -2, 0],
+  spine: [10, -4, 0],
+  chest: [0, -8, 0],
+  head: [-6, 10, 0],
+  upperArm_R: [-84, 0, -20],
+  forearm_R: [-10, 0, 0],
+  upperArm_L: [-30, 0, 14],
+});
+const slash2Follow = with_(STANCE, {
+  hipsY: -0.1,
+  hips: [0, -12, 0],
+  spine: [8, -14, 0],
+  chest: [0, -24, 0],
+  head: [-6, 46, 0],
+  upperArm_R: [-70, 0, -80],
+  forearm_R: [-14, 0, 0],
+  upperArm_L: [-42, 0, 10],
+});
+const slash2Recover = with_(STANCE, {
+  hips: [0, -6, 0],
+  spine: [6, -8, 0],
+  chest: [0, -12, 0],
+  head: [-4, 24, 0],
+  upperArm_R: [-50, 0, -50],
+  forearm_R: [-50, 0, 0],
+});
+// 3: de cima para baixo, com o passo mais longo
+const slash3Raise = with_(STANCE, {
+  hipsY: -0.03,
+  spine: [-10, 0, 0],
+  chest: [-8, 0, 0],
+  head: [6, 0, 0],
+  thigh_L: [-12, 0, 6],
+  shin_L: [18, 0, 0],
+  upperArm_R: [-165, 0, -14],
+  forearm_R: [-55, 0, 0],
+  hand_R: [40, 0, 0],
+  upperArm_L: [-150, 0, 10],
+  forearm_L: [-60, 0, 0],
+});
+const slash3Cut = with_(STANCE, {
+  hipsY: -0.14,
+  spine: [16, 0, 0],
+  chest: [8, 0, 0],
+  head: [-14, 0, 0],
+  thigh_L: [-40, 0, 6],
+  shin_L: [52, 0, 0],
+  foot_L: [-12, 0, 0],
+  thigh_R: [22, 0, -8],
+  shin_R: [30, 0, 0],
+  upperArm_R: [-92, 0, -6],
+  forearm_R: [-8, 0, 0],
+  hand_R: [78, 0, 0],
+  upperArm_L: [-80, 0, 6],
+  forearm_L: [-30, 0, 0],
+});
+const slash3Follow = with_(slash3Cut, {
+  hipsY: -0.2,
+  spine: [26, 0, 0],
+  chest: [12, 0, 0],
+  head: [-22, 0, 0],
+  upperArm_R: [-42, 0, -6],
+  forearm_R: [-6, 0, 0],
+  hand_R: [62, 0, 0],
+  upperArm_L: [-36, 0, 10],
+  forearm_L: [-40, 0, 0],
+});
+const slash3Recover = with_(STANCE, {
+  spine: [10, 0, 0],
+  head: [-8, 0, 0],
+  upperArm_R: [-30, 0, -14],
+  forearm_R: [-40, 0, 0],
+});
+
 // Pendurada: braços para cima e para a frente (mãos na quina), corpo levemente para a parede
 const hangA: Pose = {
   spine: [4, 0, 0],
@@ -862,6 +1029,29 @@ export function createNagiClips(): Record<NagiClipName, THREE.AnimationClip> {
       [0.68, rollUp],
       [0.86, rollSquat],
       [1, rollRise],
+    ]),
+    flip: cycle('flip', 0.5, [flipTuck, flipTuckB]),
+    // Golpes: duração 1, tempo = progresso do golpe na física. O acerto é perto de 0,38.
+    attack1: makeClip('attack1', [
+      [0, slash1Ready],
+      [0.2, slash1Windup],
+      [0.38, slash1Cut],
+      [0.56, slash1Follow],
+      [1, slash1Recover],
+    ]),
+    attack2: makeClip('attack2', [
+      [0, slash1Follow],
+      [0.2, slash2Windup],
+      [0.38, slash2Cut],
+      [0.56, slash2Follow],
+      [1, slash2Recover],
+    ]),
+    attack3: makeClip('attack3', [
+      [0, slash2Follow],
+      [0.26, slash3Raise],
+      [0.4, slash3Cut],
+      [0.56, slash3Follow],
+      [1, slash3Recover],
     ]),
     hang: cycle('hang', 4.8, [hangA, hangB, hangA, hangC]),
     shimmy: cycle('shimmy', 0.8, [shimmyReach, hangA, mirror(shimmyReach), hangA]),

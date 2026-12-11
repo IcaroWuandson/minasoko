@@ -20,14 +20,20 @@ export interface AnimationInput {
   readonly shimmyVelocity: number;
   readonly climbProgress: number;
   readonly rollProgress: number;
+  readonly attackIndex: number;
+  readonly attackProgress: number;
+  readonly flipProgress: number;
 }
 
-export type AnimGroup = 'ground' | 'crouch' | 'air' | 'land' | 'roll' | 'hang' | 'climb';
-const GROUPS: AnimGroup[] = ['ground', 'crouch', 'air', 'land', 'roll', 'hang', 'climb'];
+export type AnimGroup = 'ground' | 'crouch' | 'air' | 'land' | 'roll' | 'attack' | 'hang' | 'climb';
+const GROUPS: AnimGroup[] = ['ground', 'crouch', 'air', 'land', 'roll', 'attack', 'hang', 'climb'];
+const ATTACK_CLIPS = ['attack1', 'attack2', 'attack3'] as const;
+/** Altura (m) do centro do corpo: o eixo do mortal. */
+const FLIP_PIVOT = 0.85;
 
 /** Tempo (s) do fade para entrar em cada grupo, e para sair dele. */
-const FADE_IN: Record<AnimGroup, number> = { ground: 0.2, crouch: 0.24, air: 0.12, land: 0.08, roll: 0.13, hang: 0.1, climb: 0.06 };
-const FADE_OUT: Record<AnimGroup, number> = { ground: 0.14, crouch: 0.24, air: 0.12, land: 0.22, roll: 0.22, hang: 0.12, climb: 0.2 };
+const FADE_IN: Record<AnimGroup, number> = { ground: 0.2, crouch: 0.24, air: 0.12, land: 0.08, roll: 0.13, attack: 0.09, hang: 0.1, climb: 0.06 };
+const FADE_OUT: Record<AnimGroup, number> = { ground: 0.14, crouch: 0.24, air: 0.12, land: 0.22, roll: 0.22, attack: 0.22, hang: 0.12, climb: 0.2 };
 
 /** Queda (m/s) a partir da qual a aterrissagem aparece, e a que dá a aterrissagem inteira. */
 const LAND_MIN = 6;
@@ -53,11 +59,15 @@ export class NagiAnimator {
   readonly mixer: THREE.AnimationMixer;
   group: AnimGroup = 'ground';
   /** Pesos finais dos grupos (com easing, somando 1). */
-  readonly groupWeight: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, roll: 0, hang: 0, climb: 0 };
+  readonly groupWeight: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, roll: 0, attack: 0, hang: 0, climb: 0 };
   /** Metros percorridos por ciclo (dois passos) em cada passada, medidos nos clipes. */
   readonly stride: Record<GaitClip, number>;
   /** Rampas lineares de cada grupo, antes do easing. */
-  private readonly groupRamp: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, roll: 0, hang: 0, climb: 0 };
+  private readonly groupRamp: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, roll: 0, attack: 0, hang: 0, climb: 0 };
+  /** Peso de cada golpe dentro do grupo de ataque (a troca entre golpes também tem fade). */
+  private readonly attackRamp = [1, 0, 0];
+  /** Ângulo do mortal (rad, 0 a 2π). */
+  private flipAngle = 0;
 
   private readonly actions: Record<NagiClipName, THREE.AnimationAction>;
   /** Velocidades suavizadas: a física muda em 1 ou 2 quadros, a pose não pode. */
@@ -99,6 +109,7 @@ export class NagiAnimator {
     };
     this.actions.climb.timeScale = 0; // tempo controlado pelo progresso da subida
     this.actions.roll.timeScale = 0; // idem, pelo progresso do rolamento
+    for (const name of ATTACK_CLIPS) this.actions[name].timeScale = 0; // idem, pelo progresso do golpe
     this.actions.idle.setEffectiveWeight(1);
     this.mixer.update(0);
   }
@@ -109,7 +120,7 @@ export class NagiAnimator {
     const k = 1 - Math.exp(-16 * dt);
     // Rolando, a velocidade é a do rolamento, não a de uma passada: a passada fica como estava
     // (ela está sumindo) em vez de disparar a correr
-    if (p.state !== 'roll') this.animSpeed += (rawSpeed - this.animSpeed) * k;
+    if (p.state !== 'roll' && p.state !== 'attack') this.animSpeed += (rawSpeed - this.animSpeed) * k;
     this.animShimmy += (p.shimmyVelocity - this.animShimmy) * k;
     const speed = this.animSpeed;
 
@@ -123,9 +134,9 @@ export class NagiAnimator {
     let target: AnimGroup;
     if (p.state === 'climb') target = 'climb';
     else if (p.state === 'hang') target = 'hang';
-    else if (p.state === 'roll') {
-      target = 'roll';
-      this.landTimer = 0; // rolar ao pousar substitui a aterrissagem
+    else if (p.state === 'roll' || p.state === 'attack') {
+      target = p.state;
+      this.landTimer = 0; // rolar ou golpear ao pousar substitui a aterrissagem
     } else if (airborne) target = 'air';
     else {
       if (this.group === 'air' && p.landImpact > LAND_MIN) {
@@ -189,9 +200,14 @@ export class NagiAnimator {
     this.launchTimer = Math.max(0, this.launchTimer - dt / 0.26);
     const launch = smoothstep(0, 1, this.launchTimer);
     const up = smoothstep(-2, 2, p.velocity.y);
-    this.setWeight('jumpStart', G.air * launch);
-    this.setWeight('jump', G.air * (1 - launch) * up);
-    this.setWeight('fall', G.air * (1 - launch) * (1 - up));
+    // Mortal: o corpo fecha no meio da volta e abre para pousar
+    this.updateFlip(dt, p.flipProgress);
+    const tuck = Math.sin((this.flipAngle / (2 * Math.PI)) * Math.PI) ** 0.6;
+    const open = G.air * (1 - tuck);
+    this.setWeight('flip', G.air * tuck);
+    this.setWeight('jumpStart', open * launch);
+    this.setWeight('jump', open * (1 - launch) * up);
+    this.setWeight('fall', open * (1 - launch) * (1 - up));
 
     // ---- pendurada: parada ↔ andando de lado ----
     const shimmyW = smoothstep(0.05, 0.6, Math.abs(this.animShimmy));
@@ -207,6 +223,19 @@ export class NagiAnimator {
     // ---- rolando: idem; fora do rolamento o clipe fica no fim (levantando) enquanto some ----
     if (p.state === 'roll') this.actions.roll.time = Math.min(p.rollProgress, 0.999);
     this.setWeight('roll', G.roll);
+
+    // ---- golpes: idem; a troca de um golpe para o outro é um fade curto ----
+    let attackSum = 0;
+    ATTACK_CLIPS.forEach((name, i) => {
+      const current = i === p.attackIndex;
+      if (p.state === 'attack') {
+        if (current) this.actions[name].time = Math.min(p.attackProgress, 0.999);
+        this.attackRamp[i] = THREE.MathUtils.clamp(this.attackRamp[i] + (current ? dt : -dt) / 0.07, 0, 1);
+      }
+      attackSum += this.attackRamp[i];
+    });
+    ATTACK_CLIPS.forEach((name, i) => this.setWeight(name, G.attack * (attackSum > 1e-6 ? this.attackRamp[i] / attackSum : i === 0 ? 1 : 0)));
+    this.model.blade.visible = G.attack > 0.25;
 
     this.mixer.update(dt);
     this.proceduralLayers(dt, p, speed, idleW);
@@ -232,7 +261,9 @@ export class NagiAnimator {
     const accel = (forward - this.forwardSpeed) * ACCEL_FILTER;
     const pitchTarget = THREE.MathUtils.clamp(accel * 0.006, -0.1, 0.12) * onFoot;
     this.pitch += (pitchTarget - this.pitch) * (1 - Math.exp(-9 * dt));
-    this.model.lean.rotation.set(this.pitch, 0, this.bank);
+    // O mortal gira o corpo inteiro em volta do seu centro (o pivô de inclinação fica nos pés)
+    this.model.lean.rotation.set(this.pitch + this.flipAngle, 0, this.bank);
+    this.model.lean.position.set(0, FLIP_PIVOT * (1 - Math.cos(this.flipAngle)), -FLIP_PIVOT * Math.sin(this.flipAngle));
 
     // Olhar em volta quando parada (Perlin: nunca repete igual)
     const idleLook = this.groupWeight.ground * idleW + this.groupWeight.crouch * 0.5 + this.groupWeight.hang * 0.6;
@@ -242,6 +273,22 @@ export class NagiAnimator {
       noise.noise1(t * 0.18) * 0.45 * idleLook,
       noise.noise1(t * 0.2 + 5) * 0.05 * idleLook,
     );
+  }
+
+  /**
+   * Avança o ângulo do mortal seguindo o progresso da física. Se o mortal for interrompido
+   * (pousou antes de completar), termina a volta depressa em vez de saltar de pose.
+   */
+  private updateFlip(dt: number, progress: number): void {
+    const full = 2 * Math.PI;
+    if (progress > 0) {
+      // sai e chega mais devagar do que passa pelo meio
+      const eased = progress + Math.sin(progress * full) * -0.08;
+      this.flipAngle = Math.max(this.flipAngle, eased * full);
+    } else if (this.flipAngle > 0) {
+      this.flipAngle += (full / 0.22) * dt;
+    }
+    if (this.flipAngle >= full || (progress <= 0 && this.flipAngle <= 0)) this.flipAngle = progress > 0 ? Math.min(this.flipAngle, full) : 0;
   }
 
   private setWeight(name: NagiClipName, w: number): void {

@@ -247,6 +247,129 @@ describe('rolamento', () => {
   });
 });
 
+describe('mortal no ar', () => {
+  it('o segundo aperto no ar dá outro pulo com mortal; o terceiro não faz nada', () => {
+    sim.placeAt(-5, 4);
+    const ground = sim.feet.y;
+    sim.press('jump');
+    sim.step(0.3);
+    expect(sim.player.flipProgress).toBe(0);
+    sim.press('jump');
+    sim.step(0.1);
+    expect(sim.player.flipProgress).toBeGreaterThan(0);
+    let maxY = 0;
+    let presses = 0;
+    for (let i = 0; i < 90 && !sim.player.grounded; i++) {
+      if (i === 12) {
+        sim.press('jump'); // terceiro aperto, ainda bem alto
+        presses++;
+      }
+      sim.step(1 / 60);
+      maxY = Math.max(maxY, sim.feet.y - ground);
+    }
+    expect(presses).toBe(1);
+    expect(maxY).toBeGreaterThan(1.9);
+    expect(maxY).toBeLessThan(2.7);
+    sim.pressed.clear();
+    sim.step(0.3);
+    expect(sim.player.grounded).toBe(true);
+    expect(sim.player.flipProgress).toBe(0);
+  });
+
+  it('o mortal volta a estar disponível depois de pousar', () => {
+    for (let n = 0; n < 2; n++) {
+      sim.placeAt(-5, 4);
+      sim.press('jump');
+      sim.step(0.3);
+      sim.press('jump');
+      sim.step(0.1);
+      expect(sim.player.flipProgress).toBeGreaterThan(0);
+      sim.step(1.2);
+    }
+  });
+
+  it('apertado já quase no chão, vira o pulo normal ao pousar', () => {
+    sim.placeAt(-5, 4);
+    sim.press('jump');
+    for (let i = 0; i < 90; i++) {
+      sim.step(1 / 60);
+      if (sim.player.velocity.y < 0 && sim.feet.y < 0.3) break;
+    }
+    sim.press('jump');
+    sim.step(0.1);
+    expect(sim.player.flipProgress).toBe(0);
+    expect(sim.player.velocity.y).toBeGreaterThan(5); // pulou do chão
+    sim.step(1.2);
+  });
+});
+
+describe('ataque', () => {
+  it('um aperto dá um golpe e volta ao movimento', () => {
+    sim.placeAt(-5, 4);
+    sim.press('attack');
+    sim.step(0.1);
+    expect(sim.player.state).toBe('attack');
+    expect(sim.player.attackIndex).toBe(0);
+    sim.step(cfg.attackTimes[0]);
+    expect(sim.player.state).toBe('move');
+  });
+
+  it('apertos seguidos emendam três golpes, e o combo acaba no terceiro', () => {
+    sim.placeAt(-5, 4);
+    const seen = new Set<number>();
+    sim.onStep = () => {
+      if (sim.player.state === 'attack') seen.add(sim.player.attackIndex);
+    };
+    for (let i = 0; i < 8; i++) {
+      sim.press('attack');
+      sim.step(0.2);
+    }
+    sim.onStep = null;
+    sim.pressed.clear();
+    expect([...seen].sort()).toEqual([0, 1, 2]);
+    sim.step(0.6);
+    expect(sim.player.state).toBe('move');
+  });
+
+  it('cada golpe dá um passo à frente', () => {
+    sim.placeAt(-5, 4);
+    sim.move(0, -1);
+    sim.step(0.3); // vira para +Z
+    sim.move(0, 0);
+    sim.step(0.4);
+    const z0 = sim.feet.z;
+    sim.press('attack');
+    sim.step(cfg.attackTimes[0] + 0.05);
+    expect(sim.feet.z - z0).toBeGreaterThan(0.15);
+    expect(sim.feet.z - z0).toBeLessThan(0.6);
+  });
+
+  it('o golpe empurra a caixa à frente, uma vez só', () => {
+    sim.placeAt(6, 6.2); // caixas em z = 8
+    sim.move(0, -1);
+    sim.step(0.15);
+    sim.move(0, 0);
+    sim.step(0.4);
+    const before = sim.player.attackHits;
+    sim.press('attack');
+    sim.step(cfg.attackTimes[0] + 0.05);
+    expect(sim.player.attackHits).toBeGreaterThan(before);
+    expect(sim.player.attackHits - before).toBeLessThanOrEqual(3); // no máximo as três caixas
+  });
+
+  it('golpe no vazio não acerta nada; rolar cancela o golpe', () => {
+    sim.placeAt(-5, 4);
+    const before = sim.player.attackHits;
+    sim.press('attack');
+    sim.step(0.1);
+    sim.press('roll');
+    sim.step(0.05);
+    expect(sim.player.state).toBe('roll');
+    sim.step(1);
+    expect(sim.player.attackHits).toBe(before);
+  });
+});
+
 describe('bordas', () => {
   it.each([
     [2.4, -4.5],

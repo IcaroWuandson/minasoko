@@ -76,6 +76,29 @@ export function buildSkeletonRig(): THREE.Group {
 /** Onde a fita do lenço sai: o nó na nuca, relativo ao osso do peito. */
 const SCARF_ANCHOR = new THREE.Vector3(0, 0.25, -0.125);
 
+/** Lâmina curta: sai do punho para a frente da mão (+Z do osso), com o cabo dentro do punho. */
+function makeBlade(): THREE.Object3D {
+  const group = new THREE.Group();
+  group.position.set(0, -0.07, 0);
+  const steel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.016, 0.04, 0.5),
+    new THREE.MeshLambertMaterial({ color: 0xc9d2d6 }),
+  );
+  steel.position.z = 0.31;
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.024, 0.03, 0.15),
+    new THREE.MeshLambertMaterial({ color: 0x2a2326 }),
+  );
+  handle.position.z = -0.01;
+  const guard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.06, 0.012),
+    new THREE.MeshLambertMaterial({ color: 0x4a4038 }),
+  );
+  guard.position.z = 0.06;
+  group.add(steel, handle, guard);
+  return group;
+}
+
 export class NagiModel {
   /** Raiz do visual (vai dentro do PlayerController). */
   readonly object = new THREE.Group();
@@ -85,6 +108,11 @@ export class NagiModel {
   /** Osso extra, filho de `head`, para o olhar procedural: o mixer não o anima. */
   readonly headLook: THREE.Object3D;
   readonly scarf: Scarf;
+  /**
+   * Lâmina na mão direita, só visível durante os golpes. Provisória: a katana do modelo é parte
+   * da malha das costas e não sai da bainha.
+   */
+  readonly blade: THREE.Object3D;
 
   /** `rig` é a raiz do esqueleto (alvo do AnimationMixer). */
   private constructor(readonly rig: THREE.Object3D) {
@@ -98,6 +126,10 @@ export class NagiModel {
     const look = rig.getObjectByName('headLook');
     if (!look) throw new Error('Osso "headLook" não encontrado no modelo da Nagi');
     this.headLook = look;
+
+    this.blade = makeBlade();
+    this.blade.visible = false;
+    this.bones.hand_R.add(this.blade);
 
     const anchor = new THREE.Object3D();
     anchor.position.copy(SCARF_ANCHOR);

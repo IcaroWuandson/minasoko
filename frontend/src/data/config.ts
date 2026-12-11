@@ -30,6 +30,18 @@ export const playerConfig = {
   rollEndSpeed: 4, // m/s ao levantar
   rollSteer: 1.5, // rad/s que dá para curvar durante o rolamento
   rollCooldown: 0.25, // s até poder rolar de novo
+  // Pulo no ar: um segundo pulo, com mortal para a frente
+  airJumps: 1,
+  airJumpHeight: 1.1,
+  flipTime: 0.5, // s que o mortal leva
+  // Ataque: combo de três golpes. Cada golpe dá um passo à frente e acerta uma vez
+  attackTimes: [0.36, 0.36, 0.5], // s de cada golpe
+  attackLunge: [1.6, 1.6, 3.2], // m/s no pico do passo à frente
+  attackHitAt: 0.38, // fração do golpe em que a lâmina acerta
+  attackChainAt: 0.68, // fração a partir da qual o próximo golpe pode emendar
+  attackReach: 1.0, // m à frente do corpo onde o golpe acerta
+  attackRadius: 0.8, // m
+  attackKnockback: 4.5, // m/s que o golpe dá ao que é empurrável
   // Agachar
   crouchSpeed: 2.2,
   crouchHeight: 1.1,

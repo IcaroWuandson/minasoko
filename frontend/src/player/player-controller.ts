@@ -3,8 +3,11 @@ import { RAPIER, type Physics } from '../core/physics';
 import type { Input } from '../core/input';
 import { playerConfig as cfg } from '../data/config';
 
-/** move: chão/ar normal · roll: rolando no chão · hang: pendurada numa borda · climb: subindo a borda */
-export type PlayerState = 'move' | 'roll' | 'hang' | 'climb';
+/**
+ * move: chão/ar normal · roll: rolando no chão · attack: golpeando ·
+ * hang: pendurada numa borda · climb: subindo a borda
+ */
+export type PlayerState = 'move' | 'roll' | 'attack' | 'hang' | 'climb';
 
 const QUERY_FLAGS = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
@@ -35,6 +38,10 @@ export class PlayerController {
   jumpCount = 0;
   /** Yaw do visual já interpolado (o que está na tela neste frame). */
   visualFacing = 0;
+  /** Qual golpe do combo está em curso (0, 1 ou 2). */
+  attackIndex = 0;
+  /** Quantas coisas os golpes já acertaram (para efeitos e testes). */
+  attackHits = 0;
 
   private readonly cc: RAPIER.KinematicCharacterController;
   private readonly prevPos = new THREE.Vector3();
@@ -45,6 +52,13 @@ export class PlayerController {
   private jumpRising = false;
   private landSlowTimer = 0;
   private rollT = 0;
+  private airJumpsLeft = cfg.airJumps;
+  /** Progresso do mortal (0 a 1); -1 = não está dando mortal. */
+  private flipT = -1;
+  private attackT = 0;
+  private attackQueued = false;
+  private attackHitDone = false;
+  private readonly hitShape = new RAPIER.Ball(cfg.attackRadius);
   private rollCooldown = 0;
   private readonly rollDir = new THREE.Vector3();
   private grabCooldown = 0;
@@ -99,6 +113,16 @@ export class PlayerController {
     return this.state === 'roll' ? this.rollT : 0;
   }
 
+  /** Progresso do golpe atual (0 a 1). */
+  get attackProgress(): number {
+    return this.state === 'attack' ? this.attackT : 0;
+  }
+
+  /** Progresso do mortal no ar (0 a 1); 0 quando não está dando mortal. */
+  get flipProgress(): number {
+    return Math.max(0, this.flipT);
+  }
+
   /** Progresso da subida da borda (0 a 1). */
   get climbProgress(): number {
     return this.state === 'climb' ? this.climbT : 0;
@@ -122,6 +146,7 @@ export class PlayerController {
     this.rollCooldown = Math.max(0, this.rollCooldown - dt);
 
     if (this.state === 'roll') this.updateRoll(dt);
+    else if (this.state === 'attack') this.updateAttack(dt, input);
     else if (this.state === 'hang') this.updateHang(dt, input);
     else if (this.state === 'climb') this.updateClimb(dt);
     else this.updateMove(dt, input);
@@ -137,6 +162,13 @@ export class PlayerController {
     if (this.grounded && this.rollCooldown <= 0 && input.consume('roll')) {
       this.startRoll();
       this.updateRoll(dt);
+      return;
+    }
+
+    // Atacar (só no chão; agachada, levanta para golpear se houver espaço)
+    if (this.grounded && input.consume('attack') && this.setCrouch(false)) {
+      this.startAttack(0);
+      this.updateAttack(dt, input);
       return;
     }
 
@@ -181,6 +213,16 @@ export class PlayerController {
       this.airTime = cfg.coyoteTime; // impede pulo duplo via coyote
       this.jumpRising = true;
       this.jumpCount++;
+    } else if (!canJump && this.airJumpsLeft > 0 && !this.groundIsClose() && input.consume('jump')) {
+      // Segundo pulo, no ar, com mortal
+      this.velocity.y = Math.sqrt(2 * cfg.gravity * cfg.airJumpHeight);
+      this.airJumpsLeft--;
+      this.jumpRising = true;
+      this.flipT = 0;
+    }
+    if (this.flipT >= 0) {
+      this.flipT += dt / cfg.flipTime;
+      if (this.flipT >= 1) this.flipT = -1;
     }
     // Altura variável: soltar o botão durante a subida corta o pulo
     if (this.jumpRising) {
@@ -194,6 +236,10 @@ export class PlayerController {
     const next = this.moveWithCollision(dt, wasGrounded);
 
     // Pouso: guarda o impacto; se for pesado, perde parte da velocidade e demora a rearrancar
+    if (this.grounded) {
+      this.airJumpsLeft = cfg.airJumps;
+      this.flipT = -1;
+    }
     if (this.grounded && !wasGrounded) {
       this.jumpRising = false;
       this.landImpact = Math.max(0, fallSpeed);
@@ -251,6 +297,95 @@ export class PlayerController {
       this.velocity.z = moved.z / dt;
     }
     return next;
+  }
+
+  /** Caindo e já quase no chão? Aí o aperto de pulo fica guardado para o pulo normal ao pousar. */
+  private groundIsClose(): boolean {
+    if (this.velocity.y >= 0) return false;
+    const t = this.body.translation();
+    const feetY = t.y - this.halfHeight - cfg.radius;
+    const hit = this.physics.world.castRay(
+      new RAPIER.Ray({ x: t.x, y: feetY + 0.05, z: t.z }, { x: 0, y: -1, z: 0 }),
+      0.45,
+      true,
+      QUERY_FLAGS,
+      undefined,
+      this.collider,
+    );
+    return hit !== null;
+  }
+
+  // ---------- estado: atacando ----------
+
+  private startAttack(index: number): void {
+    this.state = 'attack';
+    this.attackIndex = index;
+    this.attackT = 0;
+    this.attackQueued = false;
+    this.attackHitDone = false;
+  }
+
+  private updateAttack(dt: number, input: Input): void {
+    // Rolar cancela o golpe a qualquer momento: a esquiva tem que responder
+    if (this.rollCooldown <= 0 && input.consume('roll')) {
+      this.startRoll();
+      this.updateRoll(dt);
+      return;
+    }
+    if (this.attackIndex < cfg.attackTimes.length - 1 && input.consume('attack')) this.attackQueued = true;
+    this.attackT = Math.min(1, this.attackT + dt / cfg.attackTimes[this.attackIndex]);
+    const t = this.attackT;
+
+    // No começo do golpe ainda dá para mirar com o direcional
+    if (t < 0.3 && this.wish.lengthSq() > 0.01) {
+      const diff = angleDiff(this.facing, Math.atan2(this.wish.x, this.wish.z));
+      const maxStep = cfg.maxTurnSpeed * dt;
+      this.facing += THREE.MathUtils.clamp(diff, -maxStep, maxStep);
+    }
+
+    // Passo à frente junto com o golpe: sobe e desce como um arco
+    const lunge = cfg.attackLunge[this.attackIndex] * Math.sin(Math.PI * THREE.MathUtils.clamp((t - 0.1) / 0.5, 0, 1));
+    const fx = Math.sin(this.facing);
+    const fz = Math.cos(this.facing);
+    this.velocity.x = fx * lunge;
+    this.velocity.z = fz * lunge;
+
+    const wasGrounded = this.grounded;
+    this.airTime = this.grounded ? 0 : this.airTime + dt;
+    this.applyGravity(dt);
+    this.moveWithCollision(dt, wasGrounded);
+
+    if (!this.attackHitDone && t >= cfg.attackHitAt) {
+      this.attackHitDone = true;
+      this.strike(fx, fz);
+    }
+
+    if (this.attackQueued && t >= cfg.attackChainAt) this.startAttack(this.attackIndex + 1);
+    else if (t >= 1 || this.airTime > 0.15) this.state = 'move'; // acabou, ou o chão sumiu
+  }
+
+  /** O golpe acerta: empurra o que for empurrável dentro do alcance, à frente. */
+  private strike(fx: number, fz: number): void {
+    const t = this.body.translation();
+    const center = { x: t.x + fx * cfg.attackReach, y: t.y + 0.1, z: t.z + fz * cfg.attackReach };
+    // Primeiro junta os corpos, depois empurra: o Rapier não deixa mexer num corpo no meio da consulta
+    const struck = new Map<number, RAPIER.RigidBody>();
+    this.physics.world.intersectionsWithShape(
+      center,
+      IDENTITY,
+      this.hitShape,
+      (collider) => {
+        const body = collider.parent();
+        if (body && body.isDynamic()) struck.set(body.handle, body);
+        return true;
+      },
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+    );
+    for (const body of struck.values()) {
+      const push = body.mass() * cfg.attackKnockback;
+      body.applyImpulse({ x: fx * push, y: push * 0.35, z: fz * push }, true);
+      this.attackHits++;
+    }
   }
 
   // ---------- estado: rolando ----------
@@ -409,6 +544,8 @@ export class PlayerController {
   private updateHang(dt: number, input: Input): void {
     this.grounded = false;
     this.airTime = 0;
+    this.airJumpsLeft = cfg.airJumps;
+    this.flipT = -1;
     this.velocity.set(0, 0, 0);
     const n = this.ledgeNormal;
 
@@ -507,6 +644,8 @@ export class PlayerController {
     this.jumpRising = false;
     this.landSlowTimer = 0;
     this.rollCooldown = 0;
+    this.airJumpsLeft = cfg.airJumps;
+    this.flipT = -1;
     this.readFeet(this.currPos);
     this.prevPos.copy(this.currPos);
   }

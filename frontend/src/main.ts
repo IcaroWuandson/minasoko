@@ -18,7 +18,7 @@ import { DeepWaterGuard } from './player/deep-water-guard';
 import { Hud } from './ui/hud';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
 
-const STATE_LABEL: Record<string, string | undefined> = { hang: 'pendurada', climb: 'subindo', roll: 'rolando' };
+const STATE_LABEL: Record<string, string | undefined> = { hang: 'pendurada', climb: 'subindo', roll: 'rolando', attack: 'atacando' };
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
