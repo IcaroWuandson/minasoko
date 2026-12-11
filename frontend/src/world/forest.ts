@@ -57,12 +57,12 @@ export interface ScatterOptions {
 }
 
 /**
- * Bambuzais: moitas fechadas em lugares escolhidos do vale (a borda ondula com ruído). Dois deles
- * ficam em cima de uma trilha, que abre um corredor por dentro.
+ * Bambuzais: moitas fechadas em lugares escolhidos do vale (a borda ondula com ruído). Os dois do
+ * norte se encostam e formam a mata de bambu a oeste do cruzamento das trilhas.
  */
 export const BAMBOO_GROVES = [
-  { name: 'bambuzal do norte', x: 30, z: -63, radius: 23 },
-  { name: 'bambuzal do lago', x: -30, z: -55, radius: 17 },
+  { name: 'bambuzal do norte', x: -44, z: -73, radius: 17 },
+  { name: 'bambuzal do lago', x: -37, z: -54, radius: 16 },
   { name: 'bambuzal das casas', x: -47, z: 9, radius: 12 },
 ] as const;
 

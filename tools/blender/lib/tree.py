@@ -92,7 +92,7 @@ def finish(species, variants, image, spacing=7.0, budget=BUDGET, angles=(0, 120)
     png = os.path.join(ROOT, 'docs', 'previews', f'{name}.png')
     os.makedirs(os.path.dirname(png), exist_ok=True)
     # Um render de cada vez na máquina, mesmo com vários Blenders rodando em paralelo
-    with open(os.path.join(tempfile.gettempdir(), 'gameia-blender-render.lock'), 'w') as lock:
+    with open(os.path.join(tempfile.gettempdir(), 'minasoko-blender-render.lock'), 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         preview.render_views(png, objects, angles=angles, center=tall / 2 - 0.35, height=max(wide, tall), res=res)
 
