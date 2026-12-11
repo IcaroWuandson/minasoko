@@ -28,12 +28,21 @@ export class PlayerController {
   facing = 0;
   /** Velocidade lateral ao andar pendurada (m/s, com sinal). */
   shimmyVelocity = 0;
+  /** Velocidade de queda (m/s, positiva) no último toque no chão. */
+  landImpact = 0;
+  /** Conta os pulos dados: o animador usa para tocar o impulso uma vez por pulo. */
+  jumpCount = 0;
+  /** Yaw do visual já interpolado (o que está na tela neste frame). */
+  visualFacing = 0;
 
   private readonly cc: RAPIER.KinematicCharacterController;
   private readonly prevPos = new THREE.Vector3();
   private readonly currPos = new THREE.Vector3();
   private prevFacing = 0;
   private airTime = 0;
+  /** Subindo de um pulo com o botão ainda segurado (soltar corta a subida). */
+  private jumpRising = false;
+  private landSlowTimer = 0;
   private grabCooldown = 0;
   private readonly standHalf = cfg.height / 2 - cfg.radius;
   private readonly crouchHalf = cfg.crouchHeight / 2 - cfg.radius;
@@ -97,6 +106,7 @@ export class PlayerController {
       0,
       -input.move.x * sin - input.move.y * cos,
     );
+    if (this.wish.lengthSq() > 1) this.wish.normalize();
     this.prevFacing = this.facing;
     this.shimmyVelocity = 0;
     this.grabCooldown = Math.max(0, this.grabCooldown - dt);
@@ -116,22 +126,62 @@ export class PlayerController {
     if (input.consume('crouch') && this.grounded) this.setCrouch(!this.crouching);
     if (this.crouching && input.sprint) this.setCrouch(false);
 
-    const speed = this.crouching ? cfg.crouchSpeed : input.sprint ? cfg.runSpeed : cfg.walkSpeed;
-    const accel = cfg.acceleration * (this.grounded ? 1 : cfg.airControl) * dt;
-    this.velocity.x = approach(this.velocity.x, this.wish.x * speed, accel);
-    this.velocity.z = approach(this.velocity.z, this.wish.z * speed, accel);
+    const speed = this.crouching
+      ? cfg.crouchSpeed
+      : input.sprint
+        ? cfg.runSpeed
+        : input.walk
+          ? cfg.walkSpeed
+          : cfg.jogSpeed;
+
+    // Velocidade horizontal: vai até o alvo como vetor (a diagonal não acelera mais que a reta).
+    // Arrancar, soltar e inverter têm taxas diferentes: é daí que vem a sensação de peso.
+    const hasInput = this.wish.lengthSq() > 1e-4;
+    const against = this.velocity.x * this.wish.x + this.velocity.z * this.wish.z < 0;
+    let rate = !hasInput ? cfg.deceleration : against ? cfg.turnDeceleration : cfg.acceleration;
+    if (!this.grounded) rate *= cfg.airControl;
+    this.landSlowTimer = Math.max(0, this.landSlowTimer - dt);
+    if (this.landSlowTimer > 0 && hasInput) rate *= 0.4; // recuperando de um pouso pesado
+    const dx = this.wish.x * speed - this.velocity.x;
+    const dz = this.wish.z * speed - this.velocity.z;
+    const dist = Math.hypot(dx, dz);
+    const maxDelta = rate * dt;
+    if (dist <= maxDelta) {
+      this.velocity.x += dx;
+      this.velocity.z += dz;
+    } else {
+      this.velocity.x += (dx / dist) * maxDelta;
+      this.velocity.z += (dz / dist) * maxDelta;
+    }
 
     // Gravidade e pulo
+    const wasGrounded = this.grounded;
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     const canJump = this.grounded || this.airTime < cfg.coyoteTime;
     if (canJump && input.consume('jump') && (!this.crouching || this.setCrouch(false))) {
       this.velocity.y = Math.sqrt(2 * cfg.gravity * cfg.jumpHeight);
       this.airTime = cfg.coyoteTime; // impede pulo duplo via coyote
+      this.jumpRising = true;
+      this.jumpCount++;
     }
-    this.velocity.y = Math.max(this.velocity.y - cfg.gravity * dt, -cfg.maxFallSpeed);
+    // Altura variável: soltar o botão durante a subida corta o pulo
+    if (this.jumpRising) {
+      if (this.velocity.y <= 0) this.jumpRising = false;
+      else if (!input.jumpHeld) {
+        this.velocity.y *= cfg.jumpCutScale;
+        this.jumpRising = false;
+      }
+    }
+    const gravity = cfg.gravity * (this.velocity.y < 0 ? cfg.fallGravityScale : 1);
+    this.velocity.y = Math.max(this.velocity.y - gravity * dt, -cfg.maxFallSpeed);
+    const fallSpeed = -this.velocity.y;
 
     // Movimento com colisão
-    const desired = { x: this.velocity.x * dt, y: this.velocity.y * dt, z: this.velocity.z * dt };
+    // No chão não se empurra para baixo: a aderência (snap) já mantém os pés no piso. Empurrar
+    // contra o chão fazia o Rapier devolver movimento zero em alguns passos (trancos no plano,
+    // travar em escadas e rampas).
+    const desiredY = wasGrounded && this.velocity.y < 0 ? 0 : this.velocity.y * dt;
+    const desired = { x: this.velocity.x * dt, y: desiredY, z: this.velocity.z * dt };
     this.cc.computeColliderMovement(this.collider, desired, QUERY_FLAGS);
     const moved = this.cc.computedMovement();
     const t = this.body.translation();
@@ -146,9 +196,27 @@ export class PlayerController {
       this.velocity.z = moved.z / dt;
     }
 
-    // Rotação suave para a direção do movimento
+    // Pouso: guarda o impacto; se for pesado, perde parte da velocidade e demora a rearrancar
+    if (this.grounded && !wasGrounded) {
+      this.jumpRising = false;
+      this.landImpact = Math.max(0, fallSpeed);
+      const heavy = THREE.MathUtils.clamp((this.landImpact - cfg.landImpactMin) / 6, 0, 1);
+      if (heavy > 0) {
+        const keep = THREE.MathUtils.lerp(1, cfg.landSlow, heavy);
+        this.velocity.x *= keep;
+        this.velocity.z *= keep;
+        this.landSlowTimer = cfg.landSlowTime;
+      }
+    }
+
+    // Giro amortecido para a direção do input: rápido no começo, assenta suave.
+    // Correndo, o giro é um pouco mais largo.
     if (this.wish.lengthSq() > 0.01) {
-      this.facing = rotateTowards(this.facing, Math.atan2(this.wish.x, this.wish.z), cfg.turnSpeed * dt);
+      const speedT = Math.min(1, Math.hypot(this.velocity.x, this.velocity.z) / cfg.runSpeed);
+      const turnTime = cfg.turnTime * (1 + 0.6 * speedT);
+      const diff = angleDiff(this.facing, Math.atan2(this.wish.x, this.wish.z));
+      const maxStep = cfg.maxTurnSpeed * dt;
+      this.facing += THREE.MathUtils.clamp(diff * (1 - Math.exp(-dt / turnTime)), -maxStep, maxStep);
     }
 
     // Tentar agarrar uma borda: no ar, sem subir rápido, empurrando contra a parede
@@ -331,7 +399,10 @@ export class PlayerController {
     if (t >= 1) {
       this.state = 'move';
       this.grounded = true;
-      this.velocity.set(0, 0, 0);
+      // Já empurrando para a frente? Sai andando em vez de parar em cima da borda.
+      const forward = -(this.wish.x * this.ledgeNormal.x + this.wish.z * this.ledgeNormal.z);
+      if (forward > 0.3) this.velocity.set(this.wish.x * cfg.walkSpeed, 0, this.wish.z * cfg.walkSpeed);
+      else this.velocity.set(0, 0, 0);
       this.grabCooldown = cfg.grabCooldown;
     }
   }
@@ -347,7 +418,8 @@ export class PlayerController {
   /** Atualiza o visual interpolando entre os dois últimos passos de física. */
   render(alpha: number): void {
     this.object.position.lerpVectors(this.prevPos, this.currPos, alpha);
-    this.object.rotation.y = this.prevFacing + angleDiff(this.prevFacing, this.facing) * alpha;
+    this.visualFacing = this.prevFacing + angleDiff(this.prevFacing, this.facing) * alpha;
+    this.object.rotation.y = this.visualFacing;
   }
 
   /** Posição dos pés no último passo de física. */
@@ -360,6 +432,8 @@ export class PlayerController {
     this.state = 'move';
     this.body.setTranslation({ x: p.x, y: p.y + this.halfHeight + cfg.radius, z: p.z }, true);
     this.velocity.set(0, 0, 0);
+    this.jumpRising = false;
+    this.landSlowTimer = 0;
     this.readFeet(this.currPos);
     this.prevPos.copy(this.currPos);
   }
@@ -374,17 +448,8 @@ export class PlayerController {
   }
 }
 
-function approach(v: number, target: number, delta: number): number {
-  return v < target ? Math.min(v + delta, target) : Math.max(v - delta, target);
-}
-
 function angleDiff(a: number, b: number): number {
   return Math.atan2(Math.sin(b - a), Math.cos(b - a));
-}
-
-function rotateTowards(a: number, b: number, maxDelta: number): number {
-  const d = angleDiff(a, b);
-  return Math.abs(d) <= maxDelta ? b : a + Math.sign(d) * maxDelta;
 }
 
 function smoothstep(e0: number, e1: number, x: number): number {

@@ -50,6 +50,29 @@ export const HIPS_HEIGHT = SKELETON.find((b) => b.name === 'hips')!.position[1];
 /** Altura do tornozelo (osso do pé) com a Nagi em pé. */
 export const ANKLE_HEIGHT = 0.07;
 
+/**
+ * Pontos da sola (calcanhar e ponta), no espaço do osso do pé. Servem para apoiar o pé no chão
+ * nos ciclos de andar/correr e para medir se ele desliza.
+ */
+export const SOLE_POINTS: readonly [number, number, number][] = [
+  [0, -ANKLE_HEIGHT, -0.07],
+  [0, -ANKLE_HEIGHT, 0.15],
+];
+
+/** Monta só a hierarquia de ossos (sem malha), a partir dos dados exportados pelo Blender. */
+export function buildSkeletonRig(): THREE.Group {
+  const rig = new THREE.Group();
+  const byName = new Map<string, THREE.Object3D>();
+  for (const b of SKELETON) {
+    const bone = new THREE.Object3D();
+    bone.name = b.name;
+    bone.position.fromArray(b.position);
+    (b.parent ? byName.get(b.parent)! : rig).add(bone);
+    byName.set(b.name, bone);
+  }
+  return rig;
+}
+
 /** Onde a fita do lenço sai: o nó na nuca, relativo ao osso do peito. */
 const SCARF_ANCHOR = new THREE.Vector3(0, 0.25, -0.125);
 
@@ -96,15 +119,6 @@ export class NagiModel {
 
   /** Só o esqueleto, sem malha, a partir dos mesmos dados do Blender. Para os testes sem tela. */
   static createReference(): NagiModel {
-    const rig = new THREE.Group();
-    const byName = new Map<string, THREE.Object3D>();
-    for (const b of SKELETON) {
-      const bone = new THREE.Object3D();
-      bone.name = b.name;
-      bone.position.fromArray(b.position);
-      (b.parent ? byName.get(b.parent)! : rig).add(bone);
-      byName.set(b.name, bone);
-    }
-    return new NagiModel(rig);
+    return new NagiModel(buildSkeletonRig());
   }
 }

@@ -13,7 +13,7 @@ const MAX_DEG_PER_FRAME = 30;
 const MAX_HIPS_M_PER_FRAME = 0.06;
 
 let sim: PlayerSim;
-const worst = { deg: 0, bone: '', group: '' as AnimGroup | '', hips: 0 };
+const worst = { deg: 0, bone: '', group: '' as AnimGroup | '', hips: 0, hipsGroup: '' as AnimGroup | '' };
 const visited = new Set<AnimGroup>();
 const prev = new Map<NagiBone, THREE.Quaternion>();
 const prevExtra = new Map<string, THREE.Quaternion>();
@@ -41,7 +41,7 @@ function trackPops(): void {
     } else prevExtra.set(name, obj.quaternion.clone());
   }
   const hips = nagi.bones.hips.position;
-  if (prevHips) worst.hips = Math.max(worst.hips, prevHips.distanceTo(hips));
+  if (prevHips && prevHips.distanceTo(hips) > worst.hips) Object.assign(worst, { hips: prevHips.distanceTo(hips), hipsGroup: animator.group });
   prevHips = hips.clone();
 }
 
@@ -125,7 +125,7 @@ describe('animação da Nagi', () => {
 
     expect([...visited].sort()).toEqual(['air', 'climb', 'crouch', 'ground', 'hang', 'land'].sort());
     expect(worst.deg, `pior giro: ${worst.bone} em "${worst.group}"`).toBeLessThan(MAX_DEG_PER_FRAME);
-    expect(worst.hips).toBeLessThan(MAX_HIPS_M_PER_FRAME);
+    expect(worst.hips, `pior salto do quadril em "${worst.hipsGroup}"`).toBeLessThan(MAX_HIPS_M_PER_FRAME);
     console.log(`pior giro por quadro: ${worst.deg.toFixed(1)}° (${worst.bone}, ${worst.group}); quadril: ${(worst.hips * 100).toFixed(1)} cm`);
   });
 

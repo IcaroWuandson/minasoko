@@ -73,14 +73,21 @@ async function main(): Promise<void> {
 
   // Debug GUI
   const gp = debug.gui.addFolder('Jogador');
-  gp.add(playerConfig, 'walkSpeed', 1, 12);
-  gp.add(playerConfig, 'runSpeed', 1, 20);
+  gp.add(playerConfig, 'walkSpeed', 0.5, 4);
+  gp.add(playerConfig, 'jogSpeed', 2, 8);
+  gp.add(playerConfig, 'runSpeed', 4, 20);
   gp.add(playerConfig, 'acceleration', 5, 120);
+  gp.add(playerConfig, 'deceleration', 5, 120);
+  gp.add(playerConfig, 'turnDeceleration', 5, 120);
   gp.add(playerConfig, 'airControl', 0, 1);
   gp.add(playerConfig, 'gravity', 5, 60);
+  gp.add(playerConfig, 'fallGravityScale', 1, 3);
   gp.add(playerConfig, 'jumpHeight', 0.2, 4);
+  gp.add(playerConfig, 'jumpCutScale', 0.1, 1);
   gp.add(playerConfig, 'coyoteTime', 0, 0.3);
-  gp.add(playerConfig, 'turnSpeed', 2, 30);
+  gp.add(playerConfig, 'landSlow', 0, 1);
+  gp.add(playerConfig, 'turnTime', 0.02, 0.3);
+  gp.add(playerConfig, 'maxTurnSpeed', 4, 40);
   const gc = debug.gui.addFolder('Câmera');
   gc.add(cameraConfig, 'distance', 2, 12);
   gc.add(cameraConfig, 'height', 0.5, 3);
@@ -130,9 +137,6 @@ async function main(): Promise<void> {
       if (player.object.position.y < -30) player.teleport(level.spawn);
     },
     (alpha, frameDt) => {
-      input.poll(frameDt);
-      const look = input.consumeLook();
-      cam.addLook(look.x, look.y);
       time += frameDt;
       player.render(alpha);
       animator.update(frameDt, player);
@@ -145,6 +149,12 @@ async function main(): Promise<void> {
       hud.setStatus(
         `${STATE_LABEL[player.state] ?? (player.grounded ? 'no chão' : 'no ar')}${player.crouching ? ' · agachada' : ''} · ${Math.hypot(player.velocity.x, player.velocity.z).toFixed(1)} m/s`,
       );
+    },
+    // Input e câmera antes da física: o que o jogador fez vale já neste frame
+    (frameDt) => {
+      input.poll(frameDt);
+      const look = input.consumeLook();
+      cam.addLook(look.x, look.y);
     },
   );
   loop.start();

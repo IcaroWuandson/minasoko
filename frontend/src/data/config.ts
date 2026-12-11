@@ -2,15 +2,24 @@
 export const PHYSICS_STEP = 1 / 60;
 
 export const playerConfig = {
-  walkSpeed: 4.5,
-  runSpeed: 8,
-  acceleration: 40, // m/s² no chão
+  walkSpeed: 2, // andar (segurando Alt, ou pouco analógico)
+  jogSpeed: 4.5, // trote: a velocidade padrão
+  runSpeed: 8, // corrida (Shift)
+  acceleration: 26, // m/s² ao arrancar, no chão
+  deceleration: 20, // m/s² ao soltar o direcional (leve deslize)
+  turnDeceleration: 55, // m/s² ao inverter a direção (freada firme)
   airControl: 0.35, // fração da aceleração no ar
   gravity: 28,
-  jumpHeight: 1.4,
+  fallGravityScale: 1.4, // a queda é mais pesada que a subida
+  jumpHeight: 1.4, // altura do pulo cheio (segurando o botão)
+  jumpCutScale: 0.45, // soltar o botão na subida multiplica a velocidade vertical por isto
   coyoteTime: 0.1, // pode pular um pouco depois de sair da borda
   maxFallSpeed: 40,
-  turnSpeed: 14, // rad/s que o modelo gira para a direção do movimento
+  landImpactMin: 13, // m/s de queda a partir do qual o pouso "pesa"
+  landSlow: 0.5, // fração da velocidade horizontal mantida num pouso pesado
+  landSlowTime: 0.15, // s de arranque reduzido depois de um pouso pesado
+  turnTime: 0.09, // s: constante de tempo do giro (rápido no começo, assenta suave)
+  maxTurnSpeed: 18, // rad/s: teto do giro
   radius: 0.35,
   height: 1.8,
   stepHeight: 0.4,

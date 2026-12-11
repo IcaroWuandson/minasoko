@@ -33,6 +33,10 @@ export class Input {
   readonly move = { x: 0, y: 0 }; // x = direita, y = frente
   readonly look = { x: 0, y: 0 }; // delta acumulado desde o último consumeLook()
   sprint = false;
+  /** Andar devagar (Alt segurado). No controle, é a inclinação do analógico que decide. */
+  walk = false;
+  /** Botão de pulo segurado: soltar cedo dá um pulo mais baixo. */
+  jumpHeld = false;
   usingGamepad = false;
 
   private keys = new Set<string>();
@@ -47,7 +51,8 @@ export class Input {
       const a = KEY_ACTIONS[e.code];
       if (a) this.press(a);
       this.usingGamepad = false;
-      if (e.code === 'Space') e.preventDefault();
+      // Alt sozinho abriria o menu do navegador em alguns sistemas
+      if (e.code === 'Space' || e.code === 'AltLeft') e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
@@ -89,14 +94,14 @@ export class Input {
       my /= len;
     }
     let sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    let jumpHeld = this.keys.has('Space');
+    const walk = this.keys.has('AltLeft');
 
     // Gamepad (o primeiro conectado)
     const pad = navigator.getGamepads?.().find((p) => p && p.connected);
     if (pad) {
-      const lx = deadzone(pad.axes[0] ?? 0);
-      const ly = deadzone(pad.axes[1] ?? 0);
-      const rx = deadzone(pad.axes[2] ?? 0);
-      const ry = deadzone(pad.axes[3] ?? 0);
+      const [lx, ly] = radialDeadzone(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+      const [rx, ry] = radialDeadzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
       if (lx || ly || rx || ry) this.usingGamepad = true;
       if (this.usingGamepad) {
         mx = lx;
@@ -104,6 +109,7 @@ export class Input {
         this.look.x += rx * 2.6 * frameDt;
         this.look.y += ry * 2.0 * frameDt;
         sprint = sprint || !!pad.buttons[10]?.pressed || !!pad.buttons[5]?.pressed;
+        jumpHeld = jumpHeld || !!pad.buttons[0]?.pressed;
       }
       pad.buttons.forEach((b, i) => {
         const was = this.padPrev[i] ?? false;
@@ -119,6 +125,8 @@ export class Input {
     this.move.x = mx;
     this.move.y = my;
     this.sprint = sprint;
+    this.walk = walk;
+    this.jumpHeld = jumpHeld;
   }
 
   /** Retorna true (uma única vez) se a ação foi apertada há pouco. */
@@ -141,8 +149,13 @@ export class Input {
   }
 }
 
-function deadzone(v: number): number {
-  const a = Math.abs(v);
-  if (a < DEADZONE) return 0;
-  return Math.sign(v) * ((a - DEADZONE) / (1 - DEADZONE));
+/**
+ * Zona morta radial: age sobre o comprimento do vetor, não sobre cada eixo, então a direção
+ * não "gruda" nos eixos. A magnitude resultante vai de 0 a 1.
+ */
+function radialDeadzone(x: number, y: number): [number, number] {
+  const len = Math.hypot(x, y);
+  if (len < DEADZONE) return [0, 0];
+  const scaled = Math.min(1, (len - DEADZONE) / (1 - DEADZONE));
+  return [(x / len) * scaled, (y / len) * scaled];
 }

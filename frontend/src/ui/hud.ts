@@ -10,7 +10,8 @@ export class Hud {
       <div class="hud-card">
         <h1>GameIA</h1>
         <p>Clique para jogar</p>
-        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Espaço</kbd> pular · <kbd>C</kbd> agachar · mouse câmera</p>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Alt</kbd> andar · <kbd>Espaço</kbd> pular · <kbd>C</kbd> agachar · mouse câmera</p>
+        <p>Segure <kbd>Espaço</kbd> para pular mais alto</p>
         <p>Pule contra uma borda para se pendurar · <kbd>Espaço</kbd> sobe · <kbd>C</kbd> solta</p>
         <p><kbd>\`</kbd> debug (colisores, lil-gui, stats) · <kbd>Esc</kbd> pausa</p>
         <p>Controle: analógico esquerdo/direito, <kbd>A</kbd> pula</p>
