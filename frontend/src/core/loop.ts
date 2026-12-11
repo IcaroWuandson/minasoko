@@ -11,6 +11,8 @@ export class Loop {
     private readonly step: number,
     private readonly update: (dt: number) => void,
     private readonly render: (alpha: number, frameDt: number) => void,
+    /** Roda uma vez por frame, antes dos passos fixos (ex.: ler o input, para ele valer já neste frame). */
+    private readonly beforeUpdate: (frameDt: number) => void = () => {},
   ) {}
 
   start(): void {
@@ -29,6 +31,7 @@ export class Loop {
     const frameDt = Math.min((now - this.last) / 1000, 0.25);
     this.last = now;
     this.acc += frameDt;
+    this.beforeUpdate(frameDt);
     while (this.acc >= this.step) {
       this.update(this.step);
       this.acc -= this.step;

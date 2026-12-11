@@ -5,17 +5,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1210; }
   position: fixed; inset: 0; pointer-events: none;
   font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #f1f5ef;
 }
-.hud-overlay {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  background: rgb(5 10 8 / 0.55); pointer-events: auto; cursor: pointer;
-  transition: opacity 0.2s;
-}
-.hud-overlay.hidden { opacity: 0; pointer-events: none; }
-.hud-card { text-align: center; padding: 28px 36px; border-radius: 12px; background: rgb(20 30 25 / 0.85); }
-.hud-card h1 { margin: 0 0 12px; font-size: 28px; letter-spacing: 0.04em; }
-.hud-card p { margin: 4px 0; opacity: 0.85; }
-.hud-card kbd {
-  display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 4px;
-  background: #2b3a32; border-bottom: 2px solid #1a241f; font: inherit; font-size: 12px;
-}
 .hud-status { position: absolute; left: 16px; bottom: 14px; opacity: 0.7; font-size: 12px; }

@@ -10,7 +10,10 @@ import { Forest, PINE_MODEL_URL, addTreeColliders, scatterPines, type TreeSpot }
 import type { Level } from './level';
 import { Terrain } from './terrain';
 import { createTerrainMesh, loadTerrainTextures, type TerrainTextures } from './terrain-mesh';
-import { LAKE, SEA_LEVEL, WORLD_SIZE, terrainHeight } from './terrain-shape';
+import { LAKE, SEA_LEVEL, WORLD_SIZE, lakeDistance, siteHeight, terrainHeight } from './terrain-shape';
+import { SITES, VILLAGE_CENTER, fromSite } from './village-layout';
+import { loadBuilding, placeBuilding, type BuildingModel } from './buildings';
+import { DistantBackdrop } from '../render/distant-backdrop';
 
 /** Células por lado do terreno (2 m cada). */
 const CELLS = 128;
@@ -32,12 +35,12 @@ export interface WorldGround {
 export function buildWorldGround(physics: Physics): WorldGround {
   const terrain = new Terrain(WORLD_SIZE, CELLS, terrainHeight);
   terrain.addCollider(physics);
-  const spawn = flattestSpot(terrain, 4, 26, 12);
+  const spawn = flattestSpot(terrain, VILLAGE_CENTER.x, VILLAGE_CENTER.z, 2);
   spawn.y = terrain.heightAt(spawn.x, spawn.z) + 0.05;
   const pines = scatterPines(terrain, {
     seaLevel: SEA_LEVEL,
     waterDepth: (x, y, z) => worldWaterDepth(terrain, x, y, z),
-    clearings: [{ x: spawn.x, z: spawn.z, radius: 7 }],
+    clearings: worldClearings(spawn),
   });
   addTreeColliders(physics, pines);
   return {
@@ -47,6 +50,14 @@ export function buildWorldGround(physics: Physics): WorldGround {
     seaMask: terrain.flood(SEA_LEVEL, 0, WORLD_SIZE / 2 - 4),
     lakeMask: terrain.flood(LAKE.level, LAKE.x, LAKE.z),
   };
+}
+
+/** Onde não nasce árvore: em volta do spawn e no chão nivelado das construções (com folga). */
+export function worldClearings(spawn: THREE.Vector3): { x: number; z: number; radius: number }[] {
+  return [
+    { x: spawn.x, z: spawn.z, radius: 7 },
+    ...SITES.map((s) => ({ x: s.x, z: s.z, radius: Math.hypot(s.halfX, s.halfZ) + 2.5 })),
+  ];
 }
 
 /** O ponto mais plano num quadrado de lado 2 × `reach` em volta de (x, z): bom lugar para nascer. */
@@ -72,16 +83,17 @@ function flattestSpot(terrain: Terrain, x: number, z: number, reach: number): TH
 export function worldWaterDepth(terrain: Terrain, x: number, y: number, z: number): number {
   if (!terrain.contains(x, z)) return SEA_LEVEL - y;
   const ground = terrain.heightAt(x, z);
-  // O lago fica numa bacia acima do mar: só conta dentro da região dele
-  if (ground < LAKE.level && Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.radius * 1.5) return LAKE.level - y;
+  // O lago fica numa bacia acima do mar: só conta dentro dela
+  if (ground < LAKE.level && lakeDistance(x, z) < 1.2) return LAKE.level - y;
   if (ground < SEA_LEVEL) return SEA_LEVEL - y;
   return 0;
 }
 
 /**
- * Recorte de mundo no estilo retrô realista: montanhas ao norte, lago numa bacia, morro a leste,
- * praia e mar ao sul, pinheiros-negros atrás da praia. Relevo, texturas, ondas, nuvens, vento e a
- * distribuição das árvores saem de Perlin noise.
+ * Recorte de mundo no estilo retrô realista: vale fechado por colinas verdes, lago numa bacia,
+ * vila entre o lago e a praia, santuário e pagode no morro a leste, mar ao sul e, bem longe, um
+ * monte nevado. Relevo, texturas, ondas, nuvens, vento e a distribuição das árvores saem de
+ * Perlin noise; as construções ficam nos terrenos de village-layout.ts.
  * Abrir com ?scene=world.
  */
 export class WorldLevel implements Level {
@@ -98,11 +110,22 @@ export class WorldLevel implements Level {
   private readonly forward = new THREE.Vector3();
 
   static async load(physics: Physics, scene: THREE.Scene, assets: Assets): Promise<WorldLevel> {
-    const [textures, pine] = await Promise.all([loadTerrainTextures(), assets.loadGLTF(PINE_MODEL_URL)]);
-    return new WorldLevel(physics, scene, textures, pine);
+    const names = [...new Set(SITES.flatMap((s) => s.pieces.map((p) => p.model)))];
+    const [textures, pine, ...models] = await Promise.all([
+      loadTerrainTextures(),
+      assets.loadGLTF(PINE_MODEL_URL),
+      // Uma construção que ainda não foi gerada não derruba o mundo: só fica faltando
+      ...names.map((name) =>
+        loadBuilding(assets, name).catch((err) => {
+          console.warn(`Construção "${name}" não carregou`, err);
+          return null;
+        }),
+      ),
+    ]);
+    return new WorldLevel(physics, scene, textures, pine, models.filter((m): m is BuildingModel => m !== null));
   }
 
-  constructor(physics: Physics, scene: THREE.Scene, textures: TerrainTextures, pine: GLTF) {
+  constructor(physics: Physics, scene: THREE.Scene, textures: TerrainTextures, pine: GLTF, buildings: BuildingModel[] = []) {
     const ground = buildWorldGround(physics);
     this.terrain = ground.terrain;
     this.spawn = ground.spawn;
@@ -153,6 +176,19 @@ export class WorldLevel implements Level {
     this.root.add(this.sea.mesh, this.lake.mesh);
 
     this.root.add(new Forest(pine, ground.pines).object);
+
+    // Construções: cada peça no chão nivelado do seu terreno
+    for (const site of SITES) {
+      const y = siteHeight(site);
+      for (const p of site.pieces) {
+        const piece = buildings.find((b) => b.name === p.model)?.pieces.get(p.piece);
+        if (!piece) continue;
+        const at = fromSite(site, p.dx ?? 0, p.dz ?? 0);
+        this.root.add(placeBuilding(piece, physics, new THREE.Vector3(at.x, y, at.z), site.yaw + (p.dyaw ?? 0)));
+      }
+    }
+
+    this.root.add(new DistantBackdrop({ haze: FOG_COLOR, sunDir: SUN_DIR }).object);
 
     this.sky = new RetroSky({
       zenith: '#4f7fb8',

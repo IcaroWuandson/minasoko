@@ -50,8 +50,54 @@ export const HIPS_HEIGHT = SKELETON.find((b) => b.name === 'hips')!.position[1];
 /** Altura do tornozelo (osso do pé) com a Nagi em pé. */
 export const ANKLE_HEIGHT = 0.07;
 
+/**
+ * Pontos da sola (calcanhar e ponta), no espaço do osso do pé. Servem para apoiar o pé no chão
+ * nos ciclos de andar/correr e para medir se ele desliza.
+ */
+export const SOLE_POINTS: readonly [number, number, number][] = [
+  [0, -ANKLE_HEIGHT, -0.07],
+  [0, -ANKLE_HEIGHT, 0.15],
+];
+
+/** Monta só a hierarquia de ossos (sem malha), a partir dos dados exportados pelo Blender. */
+export function buildSkeletonRig(): THREE.Group {
+  const rig = new THREE.Group();
+  const byName = new Map<string, THREE.Object3D>();
+  for (const b of SKELETON) {
+    const bone = new THREE.Object3D();
+    bone.name = b.name;
+    bone.position.fromArray(b.position);
+    (b.parent ? byName.get(b.parent)! : rig).add(bone);
+    byName.set(b.name, bone);
+  }
+  return rig;
+}
+
 /** Onde a fita do lenço sai: o nó na nuca, relativo ao osso do peito. */
 const SCARF_ANCHOR = new THREE.Vector3(0, 0.25, -0.125);
+
+/** Lâmina curta: sai do punho para a frente da mão (+Z do osso), com o cabo dentro do punho. */
+function makeBlade(): THREE.Object3D {
+  const group = new THREE.Group();
+  group.position.set(0, -0.07, 0);
+  const steel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.016, 0.04, 0.5),
+    new THREE.MeshLambertMaterial({ color: 0xc9d2d6 }),
+  );
+  steel.position.z = 0.31;
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.024, 0.03, 0.15),
+    new THREE.MeshLambertMaterial({ color: 0x2a2326 }),
+  );
+  handle.position.z = -0.01;
+  const guard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.06, 0.012),
+    new THREE.MeshLambertMaterial({ color: 0x4a4038 }),
+  );
+  guard.position.z = 0.06;
+  group.add(steel, handle, guard);
+  return group;
+}
 
 export class NagiModel {
   /** Raiz do visual (vai dentro do PlayerController). */
@@ -62,6 +108,11 @@ export class NagiModel {
   /** Osso extra, filho de `head`, para o olhar procedural: o mixer não o anima. */
   readonly headLook: THREE.Object3D;
   readonly scarf: Scarf;
+  /**
+   * Lâmina na mão direita, só visível durante os golpes. Provisória: a katana do modelo é parte
+   * da malha das costas e não sai da bainha.
+   */
+  readonly blade: THREE.Object3D;
 
   /** `rig` é a raiz do esqueleto (alvo do AnimationMixer). */
   private constructor(readonly rig: THREE.Object3D) {
@@ -75,6 +126,10 @@ export class NagiModel {
     const look = rig.getObjectByName('headLook');
     if (!look) throw new Error('Osso "headLook" não encontrado no modelo da Nagi');
     this.headLook = look;
+
+    this.blade = makeBlade();
+    this.blade.visible = false;
+    this.bones.hand_R.add(this.blade);
 
     const anchor = new THREE.Object3D();
     anchor.position.copy(SCARF_ANCHOR);
@@ -96,15 +151,6 @@ export class NagiModel {
 
   /** Só o esqueleto, sem malha, a partir dos mesmos dados do Blender. Para os testes sem tela. */
   static createReference(): NagiModel {
-    const rig = new THREE.Group();
-    const byName = new Map<string, THREE.Object3D>();
-    for (const b of SKELETON) {
-      const bone = new THREE.Object3D();
-      bone.name = b.name;
-      bone.position.fromArray(b.position);
-      (b.parent ? byName.get(b.parent)! : rig).add(bone);
-      byName.set(b.name, bone);
-    }
-    return new NagiModel(rig);
+    return new NagiModel(buildSkeletonRig());
   }
 }

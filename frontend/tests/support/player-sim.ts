@@ -22,6 +22,9 @@ export class PlayerSim {
   readonly input = {
     move: { x: 0, y: 0 },
     sprint: false,
+    walk: false,
+    /** Botão de pulo segurado (padrão: sim, pulo cheio). Ponha false para o pulo curto. */
+    jumpHeld: true,
     consume: (a: Action) => this.pressed.delete(a),
   };
 
@@ -72,6 +75,8 @@ export class PlayerSim {
     this.input.move.x = 0;
     this.input.move.y = 0;
     this.input.sprint = false;
+    this.input.walk = false;
+    this.input.jumpHeld = true;
     this.pressed.clear();
     this.step(0.3);
   }

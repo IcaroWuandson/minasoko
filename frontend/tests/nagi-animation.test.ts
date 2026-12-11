@@ -13,7 +13,7 @@ const MAX_DEG_PER_FRAME = 30;
 const MAX_HIPS_M_PER_FRAME = 0.06;
 
 let sim: PlayerSim;
-const worst = { deg: 0, bone: '', group: '' as AnimGroup | '', hips: 0 };
+const worst = { deg: 0, bone: '', group: '' as AnimGroup | '', hips: 0, hipsGroup: '' as AnimGroup | '' };
 const visited = new Set<AnimGroup>();
 const prev = new Map<NagiBone, THREE.Quaternion>();
 const prevExtra = new Map<string, THREE.Quaternion>();
@@ -41,7 +41,7 @@ function trackPops(): void {
     } else prevExtra.set(name, obj.quaternion.clone());
   }
   const hips = nagi.bones.hips.position;
-  if (prevHips) worst.hips = Math.max(worst.hips, prevHips.distanceTo(hips));
+  if (prevHips && prevHips.distanceTo(hips) > worst.hips) Object.assign(worst, { hips: prevHips.distanceTo(hips), hipsGroup: animator.group });
   prevHips = hips.clone();
 }
 
@@ -90,6 +90,42 @@ describe('animação da Nagi', () => {
     sim.move(0, 0);
     sim.step(0.5);
 
+    // Rolar parada, rolar correndo e rolar ao pousar de um pulo
+    sim.press('roll');
+    sim.step(1);
+    sim.move(-1, 0);
+    sim.input.sprint = true;
+    sim.step(0.6);
+    sim.press('roll');
+    sim.step(1);
+    sim.input.sprint = false;
+    sim.press('jump');
+    sim.step(0.45);
+    sim.press('roll');
+    sim.step(1.2);
+    sim.move(0, 0);
+    sim.step(0.5);
+
+    // Combo de três golpes, um golpe só, golpe cancelado por rolamento
+    sim.press('attack');
+    sim.step(0.2);
+    sim.press('attack');
+    sim.step(0.3);
+    sim.press('attack');
+    sim.step(1.4);
+    sim.press('attack');
+    sim.step(0.8);
+    sim.press('attack');
+    sim.step(0.15);
+    sim.press('roll');
+    sim.step(1.2);
+
+    // Pulo com mortal no ar
+    sim.press('jump');
+    sim.step(0.25);
+    sim.press('jump');
+    sim.step(1.5);
+
     // Agachar, andar agachada, levantar
     sim.press('crouch');
     sim.step(0.8);
@@ -123,9 +159,9 @@ describe('animação da Nagi', () => {
     sim.step(1);
     sim.onStep = null;
 
-    expect([...visited].sort()).toEqual(['air', 'climb', 'crouch', 'ground', 'hang', 'land'].sort());
+    expect([...visited].sort()).toEqual(['air', 'attack', 'climb', 'crouch', 'ground', 'hang', 'land', 'roll'].sort());
     expect(worst.deg, `pior giro: ${worst.bone} em "${worst.group}"`).toBeLessThan(MAX_DEG_PER_FRAME);
-    expect(worst.hips).toBeLessThan(MAX_HIPS_M_PER_FRAME);
+    expect(worst.hips, `pior salto do quadril em "${worst.hipsGroup}"`).toBeLessThan(MAX_HIPS_M_PER_FRAME);
     console.log(`pior giro por quadro: ${worst.deg.toFixed(1)}° (${worst.bone}, ${worst.group}); quadril: ${(worst.hips * 100).toFixed(1)} cm`);
   });
 

@@ -45,8 +45,8 @@ Cenas (também no seletor "Cena" do painel de debug, tecla `` ` ``):
 | Endereço | Cena |
 |---|---|
 | http://localhost:5173 | fase de movimento |
-| http://localhost:5173/?scene=world | recorte de mundo: vale com lago, morro, serra, praia, mar e bosque de pinheiros |
-| http://localhost:5173/?scene=viewer&model=nagi | visualizador de modelos: o modelo gira num pedestal, com a luz do jogo (`model=tree-pine` mostra os pinheiros) |
+| http://localhost:5173/?scene=world | recorte de mundo: vale entre colinas com lago, vila, santuário no morro, praia, mar e bosque de pinheiros |
+| http://localhost:5173/?scene=viewer&model=nagi | visualizador de modelos: o modelo gira num pedestal, com a luz do jogo (`model=tree-pine` mostra os pinheiros). Construções (`model=house-minka`, `storehouse-kura`, `watchtower`, `gate-wall`, `shrine-hall`, `pagoda`) ficam paradas, com a colisão ligada: dá para subir nelas |
 | http://localhost:5173/?scene=art | cena da direção de arte antiga (toon); sai quando os modelos novos forem aprovados |
 
 O painel de debug também tem "Resolução interna": abaixo de 1 a imagem fica com cara de console antigo.
@@ -82,11 +82,13 @@ player/    player-controller.ts (Rapier), camera-rig.ts (colisão por shape cast
 companion/ Mogu, o kappa (por enquanto, modelo provisório)
 enemies/   máquinas de estado e comportamentos (fase 4); modelos provisórios
 render/    retro-material.ts (estilo PS2: luz difusa + textura), retro-water.ts, retro-sky.ts, glsl-perlin.ts,
-           wind.ts (vento no vertex shader);
+           wind.ts (vento no vertex shader), architecture-materials.ts (texturas divididas pelas construções),
+           distant-backdrop.ts (colinas e monte nevado no horizonte);
            material toon, contorno, céu e água antigos
 world/     world-level.ts (recorte de mundo), terrain-shape.ts (relevo por Perlin noise), terrain.ts (grade +
            colisão), terrain-mesh.ts (malha e texturas), forest.ts (onde nascem as árvores, instâncias e
-           colisores), ground-cover.ts (trilhas e bosques), test-level.ts (fase de teste),
+           colisores), ground-cover.ts (trilhas e bosques), buildings.ts (carrega as construções) e building-collision.ts (um colisor
+           convexo por sólido da colisão delas), village-layout.ts (onde fica cada construção), test-level.ts (fase de teste),
            model-viewer-level.ts (visualizador), level-loader.ts (lê nomes do .glb)
 ui/        HUD, menus, diálogos
 data/      config ajustável, nagi-skeleton.json (gerado pelo Blender), itens, inimigos e fases
@@ -107,7 +109,10 @@ Cada modelo é um script em `tools/blender/build-<modelo>.py`, que roda sem abri
 | `frontend/public/assets/models/<modelo>.glb` | o que o jogo carrega |
 
 `tools/blender/lib/` tem o que os scripts compartilham: `mesh.py` (malha por anéis), `textures.py`
-(pintura com Perlin noise), `rig.py` (esqueleto), `preview.py` (render) e `export.py`.
+(pintura com Perlin noise), `rig.py` (esqueleto), `preview.py` (render), `export.py` e, para as
+construções, `architecture.py` (kit de peças que já emitem a colisão) e `arch_style.py` (medidas).
+Uma construção nova começa copiando `build-house-minka.py`; `build-arch-kit-test.py` mostra todos os
+tipos de telhado e de parede e gera a peça que os testes usam (`frontend/tests/fixtures/`).
 Os ossos saem alinhados com o mundo, então as animações escritas em código valem direto no `.glb`.
 Orçamentos de triângulos e textura: [direção de arte](docs/design/art-direction.md).
 
@@ -145,7 +150,7 @@ Cada fase termina com algo jogável. Detalhes em [mecânicas](docs/design/mechan
 
 1. **Movimento** ✅: andar, correr, pular, degraus, rampas, câmera sem atravessar parede, agachar, pendurar e subir bordas. *Pronta quando andar pela vila parecer bom.*
 2. **Personagem** (aguardando aprovação): Nagi com esqueleto e 11 animações feitas em código, lenço com vento por Perlin noise. *Pronta quando nenhuma troca de animação "estalar".*
-   - **Troca de assets em andamento** (retrô realista): Nagi ✅ → terreno e água ✅ → árvores (pinheiro-negro aguardando aprovação; depois cedro, bordo e bambu) → pássaros → animais → Mogu, inimigos e construções.
+   - **Troca de assets em andamento** (retrô realista): Nagi ✅ → terreno e água ✅ → pinheiro-negro (aguardando aprovação) → construções do Japão feudal e relevo de colinas (aguardando aprovação) → mais construções → outras árvores (cedro, bordo, bambu) → pássaros → animais → Mogu e inimigos.
 3. **Água e Mogu**: módulo de Perlin noise, água com ondas, raso e fundo, Mogu seguindo, montaria, resgate e prato d'água. *Pronta quando atravessar a vila com o Mogu for natural.*
 4. **Maré**: ciclo automático, sino que controla o nível, objetos que boiam. *Pronta quando um caminho só existir na maré baixa e o jogador perceber sozinho.*
 5. **Combate**: espada, vida, knockback, invencibilidade, trava de mira, kunai. *Pronta quando bater num boneco de treino for satisfatório.*

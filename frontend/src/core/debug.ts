@@ -7,6 +7,7 @@ export class Debug {
   readonly gui = new GUI({ title: 'Debug' });
   readonly stats = new Stats({ trackGPU: true, horizontal: false });
   private visible = import.meta.env.DEV;
+  private suppressed = false;
 
   constructor(renderer: THREE.WebGLRenderer) {
     document.body.appendChild(this.stats.dom);
@@ -20,6 +21,12 @@ export class Debug {
     return this.visible;
   }
 
+  /** Esconde o painel sem desligá-lo (ex.: com o menu aberto); ao liberar, volta como estava. */
+  setSuppressed(suppressed: boolean): void {
+    this.suppressed = suppressed;
+    this.apply();
+  }
+
   get enabled(): boolean {
     return this.visible;
   }
@@ -29,7 +36,8 @@ export class Debug {
   }
 
   private apply(): void {
-    this.gui.show(this.visible);
-    this.stats.dom.style.display = this.visible ? '' : 'none';
+    const shown = this.visible && !this.suppressed;
+    this.gui.show(shown);
+    this.stats.dom.style.display = shown ? '' : 'none';
   }
 }

@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PINE_VARIANTS, scatterPines } from '../src/world/forest';
 import { trailAt } from '../src/world/ground-cover';
 import { SEA_LEVEL } from '../src/world/terrain-shape';
-import { buildWorldGround, worldWaterDepth, type WorldGround } from '../src/world/world-level';
+import { SITES, distanceToSite } from '../src/world/village-layout';
+import { buildWorldGround, worldClearings, worldWaterDepth, type WorldGround } from '../src/world/world-level';
 import { PlayerSim } from './support/player-sim';
 
 /** Lê só o bloco JSON de um .glb (sem carregar malha nem textura). */
@@ -52,7 +53,7 @@ describe('bosque de pinheiros', () => {
     const again = scatterPines(ground.terrain, {
       seaLevel: SEA_LEVEL,
       waterDepth: (x, y, z) => worldWaterDepth(ground.terrain, x, y, z),
-      clearings: [{ x: ground.spawn.x, z: ground.spawn.z, radius: 7 }],
+      clearings: worldClearings(ground.spawn),
     });
     expect(again).toEqual(ground.pines);
     expect(ground.pines.length).toBeGreaterThan(70);
@@ -72,6 +73,12 @@ describe('bosque de pinheiros', () => {
     }
   });
 
+  it('nenhuma árvore nasce no terreno de uma construção', () => {
+    for (const site of SITES) {
+      for (const p of ground.pines) expect(distanceToSite(site, p.x, p.z), site.name).toBeGreaterThan(2);
+    }
+  });
+
   it('as árvores não nascem coladas umas nas outras', () => {
     let closest = Infinity;
     ground.pines.forEach((a, i) => {
@@ -82,9 +89,10 @@ describe('bosque de pinheiros', () => {
     expect(closest).toBeGreaterThan(1.9);
   });
 
-  it('a maior parte do bosque fica atrás da praia', () => {
+  it('o bosque mais fechado fica atrás da praia; o resto se espalha pelo vale e pelas colinas', () => {
     const coastal = ground.pines.filter((p) => p.y - SEA_LEVEL < 11 && p.z > 0).length;
-    expect(coastal / ground.pines.length).toBeGreaterThan(0.5);
+    expect(coastal / ground.pines.length).toBeGreaterThan(0.3);
+    expect(ground.pines.some((p) => p.y - SEA_LEVEL > 20)).toBe(true); // tem pinheiro nas colinas
   });
 
   it('a Nagi esbarra no tronco em vez de atravessar', () => {

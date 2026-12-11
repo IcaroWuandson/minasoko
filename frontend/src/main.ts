@@ -5,6 +5,9 @@ import { Physics } from './core/physics';
 import { Assets } from './core/assets';
 import { Audio } from './core/audio';
 import { Debug } from './core/debug';
+import { GameState } from './core/game-state';
+import { GameSounds } from './core/game-sounds';
+import { SettingsStore, browserStorage, createDefaults, type Settings } from './core/settings';
 import { PlayerController } from './player/player-controller';
 import { CameraRig } from './player/camera-rig';
 import { TestLevel } from './world/test-level';
@@ -15,18 +18,26 @@ import type { Level } from './world/level';
 import { NagiModel } from './player/nagi-model';
 import { NagiAnimator } from './player/nagi-animator';
 import { DeepWaterGuard } from './player/deep-water-guard';
+import { PlayerSoundTracker } from './player/player-sound-events';
 import { Hud } from './ui/hud';
+import { GameMenu } from './ui/game-menu';
+import { MenuMusic } from './ui/menu-music';
+import { MenuSounds } from './ui/menu-sounds';
+import { applyTheme } from './ui/theme';
+import { buildMapData, type MapData } from './world/map-data';
+import { groveAt, trailAt } from './world/ground-cover';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
 
-const STATE_LABEL: Record<string, string | undefined> = { hang: 'pendurada', climb: 'subindo' };
+const STATE_LABEL: Record<string, string | undefined> = { hang: 'pendurada', climb: 'subindo', roll: 'rolando', attack: 'atacando' };
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
   const uiRoot = document.querySelector<HTMLElement>('#ui')!;
 
   // Renderização
+  const settings = new SettingsStore(browserStorage(), createDefaults(Math.min(devicePixelRatio, 2)));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(settings.value.graphics.resolution);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -38,12 +49,12 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9ec9e8);
   scene.fog = new THREE.Fog(0x9ec9e8, 40, 90);
-  const camera = new THREE.PerspectiveCamera(cameraConfig.fov, innerWidth / innerHeight, 0.1, 1500);
+  const camera = new THREE.PerspectiveCamera(settings.value.camera.fov, innerWidth / innerHeight, 0.1, 1500);
   scene.add(camera);
 
   // Sistemas
   const physics = await Physics.create();
-  const input = new Input(canvas);
+  const input = new Input(canvas, settings);
   const assets = new Assets(renderer);
   const audio = new Audio(camera);
   const debug = new Debug(renderer);
@@ -66,35 +77,164 @@ async function main(): Promise<void> {
   scene.add(player.object);
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
+  const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
+  const soundTracker = new PlayerSoundTracker();
 
-  // HUD / pausa
-  const hud = new Hud(uiRoot, () => canvas.requestPointerLock());
-  document.addEventListener('pointerlockchange', () => hud.setPaused(!input.pointerLocked));
+  // Configurações do jogador: valem agora e a cada mudança no menu
+  const fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
+  const fogDensity = scene.fog instanceof THREE.FogExp2 ? scene.fog.density : 0;
+  type ShadowLight = THREE.Light & { shadow: THREE.LightShadow };
+  const shadowLights: { light: ShadowLight; size: number }[] = [];
+  scene.traverse((o) => {
+    const light = o as ShadowLight;
+    if (light.isLight && light.castShadow && light.shadow) shadowLights.push({ light, size: light.shadow.mapSize.x });
+  });
+  const applySettings = (s: Readonly<Settings>): void => {
+    renderer.setPixelRatio(s.graphics.resolution);
+    for (const { light, size } of shadowLights) {
+      const shadow = light.shadow;
+      light.castShadow = s.graphics.shadows !== 'off';
+      const wanted = s.graphics.shadows === 'low' ? size / 2 : size;
+      if (shadow.mapSize.x !== wanted) {
+        shadow.mapSize.set(wanted, wanted);
+        shadow.map?.dispose();
+        shadow.map = null;
+      }
+    }
+    if (fogBase && scene.fog instanceof THREE.Fog) {
+      scene.fog.near = fogBase.near * s.graphics.viewDistance;
+      scene.fog.far = fogBase.far * s.graphics.viewDistance;
+    } else if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.density = fogDensity / s.graphics.viewDistance;
+    }
+    if (camera.fov !== s.camera.fov) {
+      camera.fov = s.camera.fov;
+      camera.updateProjectionMatrix();
+    }
+    cam.invertY = s.camera.invertY;
+    audio.setVolumes(s.audio.master, s.audio.music, s.audio.sfx);
+  };
+  applySettings(settings.value);
+  settings.subscribe(applySettings);
+
+  // Estado do jogo: título → jogando ⇄ pausado. Só "jogando" lê o input do jogo.
+  const game = new GameState(params.has('notitle') ? 'playing' : 'title');
+  applyTheme();
+  const hud = new Hud(uiRoot);
+  // O mapa é amostrado do terreno na primeira vez que o jogador abre; só o mundo aberto tem
+  let mapData: MapData | null = null;
+  const menu = new GameMenu(
+    uiRoot,
+    {
+      play: () => game.set('playing'),
+      resume: () => game.set('playing'),
+      toTitle: () => game.set('title'),
+    },
+    settings,
+    {
+      data: () => {
+        if (!mapData && level instanceof WorldLevel) {
+          const { terrain } = level;
+          mapData = buildMapData({
+            size: terrain.size,
+            heightAt: (x, z) => terrain.heightAt(x, z),
+            waterAt: (x, z) => level.waterDepthAt(x, terrain.heightAt(x, z), z) > 0.05,
+            trailAt,
+            groveAt,
+          });
+        }
+        return mapData;
+      },
+      player: () => ({ x: player.object.position.x, z: player.object.position.z, facing: player.visualFacing }),
+    },
+    new MenuSounds(audio.context, audio.channelInput('sfx')),
+    new MenuMusic(audio.context, audio.channelInput('music')),
+  );
+  let openMap = false; // a tecla do mapa pausa já abrindo o mapa
+  const enterMode = (): void => {
+    const playing = game.playing;
+    input.setEnabled(playing);
+    hud.setVisible(playing);
+    // O vento de fundo só sopra durante o jogo
+    sounds.setWind(playing);
+    // O painel de debug ficaria por cima do rolo do menu
+    debug.setSuppressed(!playing);
+    if (playing) {
+      menu.hide();
+      input.lockPointer();
+    } else {
+      if (document.pointerLockElement) document.exitPointerLock();
+      menu.show(game.mode === 'title' ? 'title' : 'paused', openMap ? 'map' : undefined);
+      openMap = false;
+    }
+  };
+  game.onChange((mode, previous) => {
+    // Voltar ao título recomeça a fase: a Nagi volta ao ponto de partida
+    if (mode === 'title' && previous === 'paused') {
+      player.teleport(level.spawn);
+      soundTracker.reset();
+    }
+    enterMode();
+  });
+  enterMode();
+  const pause = (): void => void game.set('paused');
+  // Esc com o mouse preso: o navegador solta o mouse e não entrega a tecla; a pausa vem daqui
+  document.addEventListener('pointerlockchange', () => {
+    if (!input.pointerLocked) pause();
+  });
+  // Esc sem o mouse preso (ex.: jogando no controle) chega como tecla comum
+  window.addEventListener('keydown', (e) => {
+    // defaultPrevented: o menu já usou este mesmo Esc para fechar; não é para pausar de novo
+    if (e.code === 'Escape' && !e.defaultPrevented && game.playing) pause();
+  });
+  window.addEventListener('blur', pause);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+  });
 
   // Debug GUI
   const gp = debug.gui.addFolder('Jogador');
-  gp.add(playerConfig, 'walkSpeed', 1, 12);
-  gp.add(playerConfig, 'runSpeed', 1, 20);
+  gp.add(playerConfig, 'walkSpeed', 0.5, 4);
+  gp.add(playerConfig, 'jogSpeed', 2, 8);
+  gp.add(playerConfig, 'runSpeed', 4, 20);
   gp.add(playerConfig, 'acceleration', 5, 120);
+  gp.add(playerConfig, 'deceleration', 5, 120);
+  gp.add(playerConfig, 'turnDeceleration', 5, 120);
   gp.add(playerConfig, 'airControl', 0, 1);
   gp.add(playerConfig, 'gravity', 5, 60);
+  gp.add(playerConfig, 'fallGravityScale', 1, 3);
   gp.add(playerConfig, 'jumpHeight', 0.2, 4);
+  gp.add(playerConfig, 'jumpCutScale', 0.1, 1);
   gp.add(playerConfig, 'coyoteTime', 0, 0.3);
-  gp.add(playerConfig, 'turnSpeed', 2, 30);
+  gp.add(playerConfig, 'landSlow', 0, 1);
+  gp.add(playerConfig, 'turnTime', 0.02, 0.3);
+  gp.add(playerConfig, 'maxTurnSpeed', 4, 40);
+  gp.add(playerConfig, 'rollTime', 0.3, 1.2);
+  gp.add(playerConfig, 'rollSpeed', 3, 14);
+  gp.add(playerConfig, 'rollEndSpeed', 0, 8);
+  gp.add(playerConfig, 'rollSteer', 0, 6);
   const gc = debug.gui.addFolder('Câmera');
   gc.add(cameraConfig, 'distance', 2, 12);
   gc.add(cameraConfig, 'height', 0.5, 3);
   gc.add(cameraConfig, 'sensitivity', 0.2, 3);
-  gc.add(cameraConfig, 'fov', 40, 100).onChange((v: number) => {
-    camera.fov = v;
-    camera.updateProjectionMatrix();
-  });
-  // Resolução interna: 1 = um pixel por ponto da tela; menos que isso dá o ar de console antigo
-  const video = { scale: Math.min(devicePixelRatio, 2) };
-  debug.gui
-    .add(video, 'scale', 0.25, 2, 0.05)
-    .name('Resolução interna')
-    .onChange((v: number) => renderer.setPixelRatio(v));
+  // Campo de visão e resolução interna são configurações do jogador: o debug escreve nas mesmas
+  const shared = {
+    get fov(): number {
+      return settings.value.camera.fov;
+    },
+    set fov(v: number) {
+      settings.update('camera', { fov: v });
+    },
+    // Resolução interna: 1 = um pixel por ponto da tela; menos que isso dá o ar de console antigo
+    get scale(): number {
+      return settings.value.graphics.resolution;
+    },
+    set scale(v: number) {
+      settings.update('graphics', { resolution: v });
+    },
+  };
+  gc.add(shared, 'fov', 40, 100, 1).listen();
+  debug.gui.add(shared, 'scale', 0.25, 2, 0.05).name('Resolução interna').listen();
   debug.gui.add(physics, 'debugEnabled').name('Colisores (Rapier)');
   debug.gui.add({ respawn: () => player.teleport(level.spawn) }, 'respawn').name('Respawn');
   // Troca de cena: recarrega a página com ?scene=...
@@ -116,11 +256,14 @@ async function main(): Promise<void> {
     renderer.setSize(innerWidth, innerHeight);
   });
 
-  // Loop: lógica e física em passo fixo, render interpolado
+  // Loop: lógica e física em passo fixo, render interpolado.
+  // Pausado, o mundo congela (nem a física nem o relógio dos shaders andam) mas a cena segue
+  // sendo desenhada atrás do menu. No título o mundo fica vivo, só que sem ninguém no controle.
   let time = 0;
   const loop = new Loop(
     PHYSICS_STEP,
     (dt) => {
+      if (game.mode === 'paused') return;
       if (input.consume('debug')) physics.debugEnabled = debug.toggle();
       player.fixedUpdate(dt, input, cam.yaw);
       physics.step(dt);
@@ -128,29 +271,47 @@ async function main(): Promise<void> {
       waterGuard.fixedUpdate();
       level.sync();
       if (player.object.position.y < -30) player.teleport(level.spawn);
+      // Sons da Nagi: o rastreador acompanha sempre, mas só se ouve durante o jogo
+      const feet = player.feet;
+      const heard = soundTracker.update(dt, player, level.waterDepthAt?.(feet.x, feet.y, feet.z) ?? 0);
+      if (game.playing) for (const event of heard) sounds.play(event);
     },
     (alpha, frameDt) => {
-      input.poll(frameDt);
-      const look = input.consumeLook();
-      cam.addLook(look.x, look.y);
-      time += frameDt;
-      player.render(alpha);
-      animator.update(frameDt, player);
-      nagi.scarf.update(frameDt, time);
-      cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
-      level.update(frameDt, time, camera);
+      if (game.mode !== 'paused') {
+        time += frameDt;
+        player.render(alpha);
+        animator.update(frameDt, player);
+        nagi.scarf.update(frameDt, time);
+        cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
+        level.update(frameDt, time, camera);
+        sounds.update(frameDt);
+      }
       physics.updateDebug();
       renderer.render(scene, camera);
       debug.update();
+      menu.update(frameDt);
       hud.setStatus(
         `${STATE_LABEL[player.state] ?? (player.grounded ? 'no chão' : 'no ar')}${player.crouching ? ' · agachada' : ''} · ${Math.hypot(player.velocity.x, player.velocity.z).toFixed(1)} m/s`,
       );
+    },
+    // Input e câmera antes da física: o que o jogador fez vale já neste frame
+    (frameDt) => {
+      input.poll(frameDt);
+      if (game.playing) {
+        if (input.consume('map')) openMap = true;
+        if (openMap || input.consume('pause')) pause();
+        const look = input.consumeLook();
+        cam.addLook(look.x, look.y);
+      } else if (game.mode === 'title') {
+        // A câmera dá uma volta lenta em torno da Nagi
+        cam.addLook(frameDt * 0.06, 0);
+      }
     },
   );
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds } });
 }
 
 main().catch((err) => {

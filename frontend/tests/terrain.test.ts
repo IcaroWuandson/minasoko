@@ -4,13 +4,15 @@ import { RAPIER } from '../src/core/physics';
 import { playerConfig } from '../src/data/config';
 import { DeepWaterGuard } from '../src/player/deep-water-guard';
 import { RetroWater } from '../src/render/retro-water';
-import { LAKE, SEA_LEVEL, WORLD_SIZE } from '../src/world/terrain-shape';
+import { HILL, LAKE, SEA_LEVEL, WORLD_SIZE, lakeDistance, siteHeight } from '../src/world/terrain-shape';
+import { SITES, distanceToSite, fromSite } from '../src/world/village-layout';
 import { buildWorldGround, worldWaterDepth, type WorldGround } from '../src/world/world-level';
 import { PlayerSim } from './support/player-sim';
 
 /**
- * Recorte de mundo (world/world-level.ts) com a física real: montanhas ao norte, lago a noroeste,
- * praia e mar ao sul. Câmera da simulação em yaw 0: move(0, 1) anda para o norte (-Z).
+ * Recorte de mundo (world/world-level.ts) com a física real: colinas em volta do vale, lago a
+ * noroeste, vila no centro, morro do santuário a leste, praia e mar ao sul.
+ * Câmera da simulação em yaw 0: move(0, 1) anda para o norte (-Z).
  */
 let sim: PlayerSim;
 let ground: WorldGround;
@@ -69,11 +71,74 @@ describe('terreno', () => {
     };
     sim.step(4);
     sim.onStep = null;
-    expect(startZ - sim.feet.z).toBeGreaterThan(20);
+    expect(startZ - sim.feet.z).toBeGreaterThan(15);
     expect(worstGap).toBeLessThan(0.12);
   });
 
-  it('os paredões das bordas seguram a Nagi dentro do mapa', () => {
+  it('não há montanha alta: colinas de 15 a 20 m em volta do vale e um morro baixo para o santuário', () => {
+    const { terrain } = ground;
+    const valley = terrain.heightAt(0, -40);
+    // O alto das colinas, medido antes do barranco da borda
+    let rim = 0;
+    for (let a = Math.PI; a <= Math.PI * 2; a += 0.05) {
+      let best = 0;
+      for (let r = 60; r <= 116; r += 2) best = Math.max(best, terrain.heightAt(Math.cos(a) * r, Math.sin(a) * r));
+      rim = Math.max(rim, best - valley);
+    }
+    expect(rim).toBeGreaterThan(12);
+    expect(rim).toBeLessThan(24);
+    let highest = 0;
+    for (const h of terrain.heights) highest = Math.max(highest, h);
+    expect(highest).toBeLessThan(50); // antes a serra passava de 80 m
+    const hill = terrain.heightAt(HILL.x, HILL.z) - valley;
+    expect(hill).toBeGreaterThan(5);
+    expect(hill).toBeLessThan(12);
+  });
+
+  it('os terrenos das construções não se sobrepõem', () => {
+    for (const a of SITES) {
+      for (const b of SITES) {
+        if (a === b) continue;
+        for (const [sx, sz] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const p = fromSite(a, sx * a.halfX, sz * a.halfZ);
+          expect(distanceToSite(b, p.x, p.z), `${a.name} x ${b.name}`).toBeGreaterThan(0.5);
+        }
+      }
+    }
+  });
+
+  it('o chão de cada construção é plano, seco e fica acima da maré', () => {
+    const { terrain } = ground;
+    for (const site of SITES) {
+      const y = siteHeight(site);
+      expect(y, site.name).toBeGreaterThan(SEA_LEVEL + 1.5);
+      for (const [lx, lz] of [[0, 0], [site.halfX - 1, site.halfZ - 1], [-(site.halfX - 1), site.halfZ - 1], [site.halfX - 1, -(site.halfZ - 1)], [-(site.halfX - 1), -(site.halfZ - 1)]]) {
+        const p = fromSite(site, lx, lz);
+        expect(terrain.heightAt(p.x, p.z), site.name).toBeCloseTo(y, 1);
+        expect(lakeDistance(p.x, p.z), `${site.name} longe da margem do lago`).toBeGreaterThan(1.5);
+        expect(worldWaterDepth(terrain, p.x, y, p.z), site.name).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  it('da vila dá para subir andando até o santuário', () => {
+    const shrine = SITES.find((s) => s.name === 'santuário')!;
+    place(ground.spawn.x, ground.spawn.z);
+    sim.onStep = () => {
+      // Anda sempre na direção do santuário
+      const f = sim.feet;
+      const d = Math.hypot(shrine.x - f.x, shrine.z - f.z);
+      sim.move((shrine.x - f.x) / d, -(shrine.z - f.z) / d);
+    };
+    sim.input.sprint = true;
+    sim.step(30);
+    sim.onStep = null;
+    const f = sim.feet;
+    expect(Math.hypot(shrine.x - f.x, shrine.z - f.z)).toBeLessThan(6);
+    expect(f.y).toBeCloseTo(siteHeight(shrine), 0);
+  });
+
+  it('os barrancos das bordas seguram a Nagi dentro do mapa', () => {
     const half = WORLD_SIZE / 2;
     for (const [x, z, mx, my] of [
       [-80, 30, -1, 0], // oeste

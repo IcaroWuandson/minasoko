@@ -38,7 +38,7 @@ export interface ScatterOptions {
 /**
  * Onde nascem os pinheiros-negros. É pinheiro de litoral: bosque denso atrás da praia, árvores
  * soltas no resto do vale. O sorteio depende só da posição, então o bosque é sempre o mesmo.
- * Nada nasce na areia, na água, em ladeira forte, nas trilhas nem no alto da serra.
+ * Nada nasce na areia, na água, em ladeira forte, nas trilhas nem no barranco da borda.
  */
 export function scatterPines(terrain: Terrain, opts: ScatterOptions): TreeSpot[] {
   const spots: TreeSpot[] = [];
@@ -50,7 +50,7 @@ export function scatterPines(terrain: Terrain, opts: ScatterOptions): TreeSpot[]
       const z = -half + (cz + 0.5 + (cellRandom(cx, cz, 2) - 0.5) * 0.6) * CELL;
       const y = terrain.heightAt(x, z);
       const up = y - opts.seaLevel;
-      if (up < 1.7 || up > 26) continue;
+      if (up < 1.7 || up > 34) continue;
       if (terrain.slopeAt(x, z) > 27) continue;
       if (opts.waterDepth(x, y - 0.6, z) > 0) continue;
       if (trailAt(x, z) > 0.25) continue;

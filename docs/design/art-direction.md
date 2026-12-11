@@ -30,7 +30,7 @@ polígonos, texturas pequenas com detalhe pintado, luz simples e névoa.
 | Animais | 300 a 1.200 | 128 px |
 | Pássaros | 100 a 300 | 64 a 128 px |
 | Árvores | 200 a 600 | 128 a 256 px |
-| Construções | 300 a 1.500 | 256 px |
+| Construções | 300 a 1.500 (santuário e pagode: até 2.000) | 8 texturas de 128 px que se repetem + 1 atlas de painéis de 256 px, divididos por todas |
 | Terreno | células de 2 m (recorte de 256 m: 32 mil) | 4 texturas de 256 px que se repetem |
 
 ## Paleta e clima
@@ -64,14 +64,30 @@ Luz e hora do dia:
 | Nagi | aprovada em 2026-12-10 | [nagi.png](../previews/nagi.png), [no jogo](../previews/nagi-in-game-move.png) |
 | Terreno e água | aprovados em 2026-12-10 | [vistas](../previews/world-views.png), [mapa](../previews/world-map.png), [texturas](../previews/terrain-textures.png) |
 | Pinheiro-negro (3 variações) | aguardando aprovação | [modelo](../previews/tree-pine.png), [no mundo](../previews/world-pines.png) |
+| Texturas de arquitetura (8 + atlas de painéis) | aguardando aprovação | [texturas](../previews/architecture-textures.png), [folha de teste do kit](../previews/arch-kit-test.png) |
+| Casa de fazenda (*minka*) | aguardando aprovação | [house-minka.png](../previews/house-minka.png) |
+| Armazém (*kura*) | aguardando aprovação | [storehouse-kura.png](../previews/storehouse-kura.png) |
+| Torre de vigia | aguardando aprovação | [watchtower.png](../previews/watchtower.png) |
+| Portão, muro e pilar de canto | aguardando aprovação | [gate-wall.png](../previews/gate-wall.png) |
+| Salão do santuário | aguardando aprovação | [shrine-hall.png](../previews/shrine-hall.png) |
+| Pagode de 3 andares | aguardando aprovação | [pagoda.png](../previews/pagoda.png) |
+| Relevo de colinas, vila e pano de fundo | aguardando aprovação | [vistas](../previews/world-village.png), [detalhes e mapa](../previews/world-village-details.png) |
 
-Próximos, nesta ordem: outras árvores (cedro, bordo, bambu) → pássaros → animais → refazer Mogu,
-inimigos e construções.
+Próximos, nesta ordem: segundo lote de construções (torii, lanterna de pedra, cerca, poço, casa do
+chefe, oficina, torre do sino) → outras árvores (cedro, bordo, bambu) → pássaros → animais →
+refazer Mogu e inimigos.
 
 ### Terreno e água (como é feito)
 
 - **Relevo:** uma função de altura feita de camadas de Perlin noise (`world/terrain-shape.ts`). A
-  malha, a colisão e a água leem a mesma grade, com os mesmos triângulos.
+  malha, a colisão e a água leem a mesma grade, com os mesmos triângulos. Não há montanha alta
+  dentro do mapa: o vale é fechado por colinas verdes de 15 a 20 m, com um barranco de pedra baixo
+  só na borda, e tem um morro baixo para o santuário.
+- **Terrenos das construções:** `world/village-layout.ts` lista onde fica cada construção; o relevo
+  nivela o chão ali (corta de um lado, aterra do outro), o chão vira terra batida e a floresta não
+  planta em cima.
+- **Pano de fundo:** duas fileiras de colinas distantes e um monte nevado em low-poly, já esmaecidos
+  pela distância (`render/distant-backdrop.ts`). Não se chega lá: é só o horizonte.
 - **Chão:** quatro texturas pintadas (grama, terra, rocha, areia) misturadas por altura e
   inclinação; rocha no que é íngreme, areia na praia, lama na margem do lago, trilhas de terra.
 - **Água:** superfície quase plana, transparente no raso e opaca no fundo, com espuma na margem e
@@ -90,6 +106,37 @@ inimigos e construções.
   então o bosque é sempre o mesmo. O pinheiro-negro é de litoral: denso atrás da praia, solto no vale.
 - **Vento:** no vertex shader. O tronco verga e a folhagem treme; as rajadas são uma onda de Perlin
   noise que atravessa o mapa.
+
+### Construções (como são feitas)
+
+Japão feudal: casa de fazenda, armazém, torre de vigia, portão e muro, santuário, pagode. São tipos
+históricos genéricos, desenhados do zero.
+
+- **Kit:** `tools/blender/lib/architecture.py` tem as peças (base de pedra, estrutura de pilares e
+  vigas, panos de parede, piso e varanda, escada, guarda-corpo e um telhado só, que faz duas águas,
+  quatro águas, irimoya e pirâmide, reto ou curvo, de telha, palha ou tábua). As medidas ficam em
+  `lib/arch_style.py`: vão de 1,82 m (*ken*), piso a 0,36 m, parede de 2,4 m.
+- **Texturas:** oito texturas pequenas que se repetem (tábuas, madeira escura, reboco, barro, palha,
+  telha, laca vermelha, pedra) e um atlas de painéis (shoji, porta, treliça, porta de santuário),
+  pintadas com Perlin noise por `build-architecture-textures.py`. Todas as construções dividem as
+  mesmas; o `.glb` leva só o nome do material, e a textura é mapeada em metros (2 m por repetição).
+- **Colisão:** cada peça do kit emite a sua, simples (até ~160 triângulos por construção), no objeto
+  `<peça>_col` do mesmo `.glb`. Essa malha é uma coleção de **sólidos convexos** (caixas, prismas,
+  rampas, troncos de telhado): o kit grava o número do sólido no UV e o jogo cria um colisor convexo
+  por sólido (`world/building-collision.ts`). Com um colisor de triângulos só, a Nagi travava no ar
+  ao pular em bordas de 1,7 a 2,3 m; com sólidos convexos ela se pendura de 1,7 a 3,0 m.
+- **Por onde a Nagi anda:** ela não entra nas construções; anda nas varandas, pendura nos beirais e
+  sobe nos telhados. Para isso todo telhado de telha tem, na colisão, uma aba plana de 0,9 m no
+  beiral, a até 3,0 m de onde ela pula. Telhado de palha é íngreme e não tem aba: escorrega.
+- **Como se sobe em cada uma** (conferido em `frontend/tests/buildings.test.ts`, com o controle real):
+  casa de fazenda, só varanda (a palha escorrega); armazém, pelo telheiro da lateral até a
+  cumeeira; torre de vigia, de patamar em patamar por dentro até a plataforma; muro, pendurando no
+  topo, e dali o telhado do portão; salão do santuário, pelo beiral, de qualquer lado; pagode, de
+  beiral em beiral até o terceiro telhado.
+- **Prévia:** seis quadros (3/4 de frente e de trás, frente, lado, topo e a colisão em laranja), com
+  um boneco de 1,60 m para escala.
+- **Produção em paralelo:** com o kit e a casa de exemplo prontos, as outras construções do lote
+  foram escritas ao mesmo tempo, um script cada, e revisadas depois.
 
 ## Regra de originalidade
 
