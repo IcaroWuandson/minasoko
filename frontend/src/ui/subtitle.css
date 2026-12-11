@@ -1,0 +1,16 @@
+/* Legenda das falas da Nagi: uma linha de pincel na base da tela, sobre um traço de tinta */
+.subtitle {
+  position: absolute; left: 0; right: 0; bottom: clamp(40px, 9vh, 96px);
+  display: flex; justify-content: center; padding: 0 24px;
+  opacity: 0; transform: translateY(6px); transition: opacity 0.35s ease, transform 0.35s ease; pointer-events: none;
+}
+.subtitle.visible { opacity: 1; transform: none; }
+.subtitle[hidden] { display: none; }
+.subtitle-line {
+  margin: 0; max-width: min(72ch, 86vw); padding: 4px 30px 12px; text-align: center;
+  font: 400 clamp(18px, 2vw, 27px) / 1.35 "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  letter-spacing: 0.06em; color: var(--paper);
+  text-shadow: 0 1px 2px rgb(13 10 16 / 0.95), 0 2px 14px rgb(13 10 16 / 0.9), 0 0 28px rgb(13 10 16 / 0.6);
+  background: var(--stroke-light-img) center bottom / 100% 7px no-repeat;
+}
+@media (prefers-reduced-motion: reduce) { .subtitle { transition: none; transform: none; } }

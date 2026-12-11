@@ -99,7 +99,7 @@ player/    player-controller.ts (Rapier), camera-rig.ts (colisão por shape cast
            nagi-model.ts (carrega nagi.glb), nagi-clips.ts (poses-chave), nagi-animator.ts (máquina de estados),
            scarf.ts (lenço com vento), deep-water-guard.ts (água funda devolve à margem); depois combate
 characters/ o que os personagens além da Nagi têm em comum: carregar o modelo e a pose de quem anda em duas pernas, calculada em código
-companion/ Mogu, o kappa: segue a Nagi, nada, e o prato d'água seca em terra e enche na água
+companion/ Mogu, o kappa: segue a Nagi, nada, e o prato d'água seca em terra e enche na água; os gestos e a voz dele, e o diretor das microinterações com a Nagi (bond-director)
 enemies/   inimigos no mundo: enemy-kinds.ts (tabela), enemy-plan.ts (quem fica onde em cada mapa, rondas traçadas com A*), enemies.ts (ronda, sentinela, deriva sobre a água, serpente na margem); visão e ataque ficam para a fase 6
 render/    retro-material.ts (estilo PS2: luz difusa + textura), retro-water.ts, retro-sky.ts, glsl-perlin.ts,
            wind.ts (vento no vertex shader), architecture-materials.ts (texturas divididas pelas construções),
@@ -111,7 +111,7 @@ world/     world-level.ts (recorte de mundo), terrain-shape.ts (relevo por Perli
            convexo por sólido da colisão delas), village-layout.ts (onde fica cada construção, por bairro), paths.ts (caminhos desenhados: pintam o chão, abrem a mata e
            viram rampa) e village-paths.ts (a estrada e as trilhas de Minasoko), test-level.ts (fase de teste),
            model-viewer-level.ts (visualizador), level-loader.ts (lê nomes do .glb)
-ui/        HUD, menus, diálogos
+ui/        HUD, menus, legenda das falas
 data/      config ajustável, nagi-skeleton.json (gerado pelo Blender), itens, inimigos e fases
 ```
 

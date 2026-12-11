@@ -165,6 +165,46 @@ describe('animação da Nagi', () => {
     console.log(`pior giro por quadro: ${worst.deg.toFixed(1)}° (${worst.bone}, ${worst.group}); quadril: ${(worst.hips * 100).toFixed(1)} cm`);
   });
 
+  it('reverência e chamado: só parada, sem estalar, e andar interrompe', () => {
+    const animator = sim.animator!;
+    sim.placeAt(-5, 4);
+    sim.step(1);
+    resetTracking();
+    Object.assign(worst, { deg: 0, hips: 0 });
+    sim.onStep = trackPops;
+    // O Mogu ao lado: a cabeça vira para ele
+    animator.lookAt(sim.player.feet.clone().add(new THREE.Vector3(1.2, 0.8, 1)), true);
+    sim.step(1.5);
+    expect(Math.abs(sim.nagi!.headLook.rotation.y)).toBeGreaterThan(0.3);
+
+    const duration = animator.playGesture('bow');
+    expect(duration).toBeGreaterThan(1);
+    sim.step(0.9);
+    // Curvada: o peito desce e vai para a frente
+    const chest = sim.nagi!.bones.chest.getWorldQuaternion(new THREE.Quaternion());
+    expect(THREE.MathUtils.radToDeg(2 * Math.acos(Math.abs(chest.w)))).toBeGreaterThan(25);
+    sim.step(duration);
+    expect(animator.standGesture).toBeNull();
+
+    // Chamado, interrompido por sair andando
+    expect(animator.playGesture('call')).toBeGreaterThan(1);
+    sim.step(0.5);
+    sim.move(1, 0);
+    sim.step(0.8);
+    expect(animator.standGesture).toBeNull();
+    // Andando não dá para começar um gesto
+    sim.input.sprint = true;
+    sim.step(0.5);
+    expect(animator.playGesture('bow')).toBe(0);
+    sim.input.sprint = false;
+    sim.move(0, 0);
+    animator.lookAt(null);
+    sim.step(1);
+    sim.onStep = null;
+    expect(worst.deg, `pior giro: ${worst.bone} em "${worst.group}"`).toBeLessThan(MAX_DEG_PER_FRAME);
+    expect(worst.hips).toBeLessThan(MAX_HIPS_M_PER_FRAME);
+  });
+
   it('pendurada: as mãos ficam na quina do muro', () => {
     sim.placeAt(-15.5, -4.5); // muro de 2,4 m, face em x = -17
     sim.move(-1, 0);

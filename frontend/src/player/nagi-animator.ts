@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { noise } from '../core/noise';
 import { playerConfig as cfg } from '../data/config';
-import { SEATED_CUES, SEATED_GESTURES, createNagiClips, strideOf, type NagiClipName, type SeatedGesture } from './nagi-clips';
+import { SEATED_CUES, SEATED_GESTURES, STAND_GESTURES, createNagiClips, strideOf, type NagiClipName, type SeatedGesture, type StandGesture } from './nagi-clips';
 import type { NagiModel } from './nagi-model';
 import type { PlayerState } from './player-controller';
 
@@ -37,6 +37,14 @@ const FADE_OUT: Record<AnimGroup, number> = { ground: 0.14, crouch: 0.24, air: 0
 
 /** Segundos do fade de entrada e de saída de um gesto sentada. */
 const GESTURE_FADE = 0.3;
+
+/** Segundos do fade de um gesto em pé, e a velocidade (m/s) a partir da qual andar o interrompe. */
+const STAND_FADE = 0.22;
+const STAND_BREAK = 0.6;
+/** Até onde a cabeça vira (rad) e baixa para olhar o companheiro, e a altura dos olhos dela (m). */
+const LOOK_YAW = 62 * (Math.PI / 180);
+const LOOK_DOWN = 0.5;
+const EYES = 1.62;
 
 /** Queda (m/s) a partir da qual a aterrissagem aparece, e a que dá a aterrissagem inteira. */
 const LAND_MIN = 6;
@@ -100,6 +108,16 @@ export class NagiAnimator {
   private bodyScale = 1;
   /** A lâmina está na mão por causa de um gesto sentada. */
   private seatedBlade = false;
+  /** Gesto em pé (reverência, chamado) e quanto dele já entrou. */
+  private stand: StandGesture | null = null;
+  private standBlend = 0;
+  /** Quem ela olha (o Mogu), se alguém; `attentive`: sem desviar o olhar. */
+  private readonly lookTarget = new THREE.Vector3();
+  private looking = false;
+  private attentive = false;
+  private lookWeight = 0;
+  private lookYaw = 0;
+  private lookPitch = 0;
 
   constructor(private readonly model: NagiModel) {
     this.mixer = new THREE.AnimationMixer(model.rig);
@@ -111,7 +129,7 @@ export class NagiAnimator {
       a.play();
       this.actions[name] = a;
     }
-    for (const once of ['land', 'landRun', 'jumpStart', 'standUp', ...SEATED_GESTURES] as const) {
+    for (const once of ['land', 'landRun', 'jumpStart', 'standUp', ...SEATED_GESTURES, ...STAND_GESTURES] as const) {
       this.actions[once].setLoop(THREE.LoopOnce, 1);
       this.actions[once].clampWhenFinished = true;
     }
@@ -171,6 +189,34 @@ export class NagiAnimator {
   /** Segundos já passados do gesto em andamento. */
   get seatedGestureTime(): number {
     return this.gesture ? this.actions[this.gesture].time : 0;
+  }
+
+  /**
+   * Começa um gesto em pé; só parada no chão. Andar, pular ou golpear o interrompe. Devolve a
+   * duração (s), ou 0 se não dá agora.
+   */
+  playGesture(name: StandGesture): number {
+    if (this.seat !== 'none' || this.group !== 'ground' || this.animSpeed > STAND_BREAK) return 0;
+    if (this.stand && this.stand !== name) this.actions[this.stand].setEffectiveWeight(0);
+    this.stand = name;
+    this.standBlend = 0;
+    this.actions[name].reset();
+    return this.actions[name].getClip().duration;
+  }
+
+  /** O gesto em pé em andamento, se houver. */
+  get standGesture(): StandGesture | null {
+    return this.stand;
+  }
+
+  /**
+   * Quem está ao lado dela (o Mogu): parada ou andando devagar, a cabeça vira para ele de vez em
+   * quando; com `attentive`, fica nele. `null`: ninguém por perto.
+   */
+  lookAt(target: THREE.Vector3 | null, attentive = false): void {
+    this.looking = target !== null;
+    this.attentive = attentive;
+    if (target) this.lookTarget.copy(target);
   }
 
   update(dt: number, p: AnimationInput): void {
@@ -264,10 +310,21 @@ export class NagiAnimator {
     const jogT = THREE.MathUtils.clamp((speed - cfg.walkSpeed) / (cfg.jogSpeed - cfg.walkSpeed), 0, 1);
     const runT = THREE.MathUtils.clamp((speed - cfg.jogSpeed) / (cfg.runSpeed - cfg.jogSpeed), 0, 1);
     const moveW = 1 - idleW;
-    this.setWeight('idle', ground * idleW);
-    this.setWeight('walk', ground * moveW * (1 - jogT));
-    this.setWeight('jog', ground * moveW * jogT * (1 - runT));
-    this.setWeight('run', ground * moveW * runT);
+    // Gesto em pé: toma o lugar da pose de chão enquanto dura, com fade na entrada e na saída
+    let standW = 0;
+    if (this.stand) {
+      const action = this.actions[this.stand];
+      const ending = action.time >= action.getClip().duration - STAND_FADE || target !== 'ground' || speed > STAND_BREAK || this.seat !== 'none';
+      this.standBlend = THREE.MathUtils.clamp(this.standBlend + (ending ? -dt : dt) / STAND_FADE, 0, 1);
+      standW = smoothstep(0, 1, this.standBlend);
+      this.setWeight(this.stand, ground * standW);
+      if (ending && this.standBlend <= 0) this.stand = null;
+    }
+    const posture = ground * (1 - standW);
+    this.setWeight('idle', posture * idleW);
+    this.setWeight('walk', posture * moveW * (1 - jogT));
+    this.setWeight('jog', posture * moveW * jogT * (1 - runT));
+    this.setWeight('run', posture * moveW * runT);
     // Misturar com a parada encurta o passo na mesma proporção, então a passada efetiva também encolhe
     const stride =
       THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.stride.walk, this.stride.jog, jogT), this.stride.run, runT) *
@@ -355,10 +412,29 @@ export class NagiAnimator {
     // Olhar em volta quando parada (Perlin: nunca repete igual)
     const idleLook = this.groupWeight.ground * idleW + this.groupWeight.crouch * 0.5 + this.groupWeight.hang * 0.6;
     const t = this.time;
+    // Olhar para o companheiro: só se ele está no campo de visão dela, e em bocados (ninguém
+    // encara o outro o tempo todo), a não ser que algo esteja acontecendo entre os dois
+    const pos = this.model.object.position;
+    const dx = this.lookTarget.x - pos.x;
+    const dz = this.lookTarget.z - pos.z;
+    const yaw = angleDiff(p.visualFacing, Math.atan2(dx, dz));
+    const inView = Math.abs(yaw) < 1.75;
+    const glance = this.attentive || noise.noise1(t * 0.13 + 40) > -0.1;
+    const calm = this.groupWeight.ground * (1 - smoothstep(3, 6, speed)) + this.groupWeight.crouch;
+    const wanted = this.looking && inView && glance && !this.stand ? calm : 0;
+    this.lookWeight += (wanted - this.lookWeight) * (1 - Math.exp(-(wanted > this.lookWeight ? 4 : 3) * dt));
+    if (this.looking && inView) {
+      const k = 1 - Math.exp(-8 * dt);
+      const down = Math.atan2(pos.y + EYES - this.lookTarget.y, Math.max(0.6, Math.hypot(dx, dz)));
+      this.lookYaw += (THREE.MathUtils.clamp(yaw, -LOOK_YAW, LOOK_YAW) - this.lookYaw) * k;
+      this.lookPitch += (THREE.MathUtils.clamp(down, -0.2, LOOK_DOWN) - this.lookPitch) * k;
+    }
+    const w = smoothstep(0, 1, this.lookWeight);
+    const wander = idleLook * (1 - 0.75 * w);
     this.model.headLook.rotation.set(
-      noise.noise1(t * 0.25 + 11) * 0.12 * idleLook,
-      noise.noise1(t * 0.18) * 0.45 * idleLook,
-      noise.noise1(t * 0.2 + 5) * 0.05 * idleLook,
+      noise.noise1(t * 0.25 + 11) * 0.12 * wander + this.lookPitch * w,
+      noise.noise1(t * 0.18) * 0.45 * wander + this.lookYaw * w,
+      noise.noise1(t * 0.2 + 5) * 0.05 * wander,
     );
   }
 

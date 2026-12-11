@@ -74,6 +74,7 @@ export const text = {
     master: 'Volume geral',
     music: 'Música',
     sfx: 'Efeitos',
+    subtitles: 'Legendas das falas',
     bindingsNote: 'Só o teclado pode ser trocado. As setas também movem a Nagi.',
     restore: 'Restaurar padrão',
     yes: 'Sim',
@@ -100,6 +101,9 @@ export const text = {
       'Pule contra uma borda para se pendurar. Pular sobe, agachar solta.',
       'Agachada, a Nagi passa por baixo de vãos. Correr levanta.',
       'A água funda devolve a Nagi à margem: ela ainda não sabe nadar.',
+      'Parada perto do Mogu, interagir faz uma reverência: ele se curva de volta e derrama o prato.',
+      'Longe do Mogu, interagir chama por ele.',
+      'O Mogu não fala: aprenda os gestos e os sons dele. Quando ele aponta, há perigo.',
     ],
   },
 

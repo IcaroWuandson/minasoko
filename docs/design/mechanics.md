@@ -41,7 +41,8 @@
 | Terra seca | esvazia devagar (cerca de 50 s de cheio a vazio) |
 | Resgatar a Nagi | gasta 25% |
 | Jato d'água (apagar lanterna, empurrar) | gasta 30% |
-| Reverência | derrama tudo (vai a 0%) |
+| Reverência de cortesia (à Nagi) | derrama 25% |
+| Reverência funda (aos Kawauso) | derrama tudo (vai a 0%) |
 
 Com o prato vazio, o Mogu fica lento e sem habilidades até voltar para a água.
 
@@ -53,6 +54,31 @@ mergulha e a traz à tona. Se não, ela volta à última borda segura e perde vi
   pode interromper atacando o Kawauso durante a reverência (janela curta).
 - **Puzzle:** o jogador pode mandar o Mogu se curvar perto de um mecanismo para despejar água
   (balança, roda d'água, recipiente de sino).
+
+### Microinterações com a Nagi
+
+Pequenas cenas entre os dois durante a exploração. A Nagi fala (legenda de pincel na base da tela,
+que pode ser desligada em Configurações → Áudio); o Mogu responde com gestos e sons. Uma por vez,
+com pelo menos 6 s de silêncio entre elas, e só com ele a menos de 12 m.
+
+| Gatilho | Mogu | Nagi |
+|---|---|---|
+| Parados, perto um do outro | olha para ela | vira a cabeça para ele, de vez em quando |
+| À toa por 8 a 15 s | inclina a cabeça, ajeita o prato ou espia o lenço | às vezes comenta |
+| Prato abaixo de 20% | cobre a cabeça | "Seu prato… vamos achar água." |
+| Prato cheio de novo | pulinhos | "Melhor assim?" |
+| Ela com água pela cintura | pulinhos, achando graça | "Não ria. Eu chego lá." |
+| A água funda a devolve à margem | puxa a manga, aflito | "…Obrigada por não comentar." |
+| Inimigo a menos de 14 m | **aponta** para ele | "Eu vi." |
+| Golpe dela a menos de 3 m | encolhe (reflexo, sem fala) | — |
+| Ele ficou para trás e reapareceu | aceno de desculpa | "Aí está você." |
+| Chegada a uma província | olha em volta | comenta o lugar (água, terra, fogo) |
+| **Interagir, parada, a até 2,5 m** | curva-se de volta e derrama 25% do prato | reverência |
+| **Interagir, mais longe** | responde e vem correndo | "Mogu!" e um assobio |
+
+Cada fala tem duas ou três variações e nunca se repete em seguida. Prioridade quando duas coisas
+acontecem juntas: resgate, perigo, prato, reencontro, o resto. O apontar é a semente do sistema de
+dicas: tudo o que o Mogu souber antes da Nagi chega ao jogador por esse gesto.
 
 ## Maré
 

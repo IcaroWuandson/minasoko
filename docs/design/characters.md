@@ -41,6 +41,23 @@ Educado ao extremo, curioso sobre humanos, medroso em terra seca.
 - **No jogo:** os sons e gestos funcionam como dicas. Ele reage antes da Nagi a inimigos na água e
   a caminhos submersos; o jogador aprende a "ler" o Mogu.
 - **Na história:** a Nagi fala com ele em voz alta; as cenas mostram a resposta só pela atuação dele.
+- **Entre os dois, andando pelo mundo:** pequenas cenas de poucos segundos em que um começa e o
+  outro responde. As falas dela são curtas, secas e afetuosas, sempre dirigidas a ele ("Não ria.
+  Eu chego lá."); ele nunca responde com palavras. A lista está em
+  [mechanics.md](mechanics.md#microinterações-com-a-nagi).
+
+**O vocabulário dele (o que já está no jogo)**
+| Situação | Gesto | Som |
+|---|---|---|
+| Perigo | aponta, olha para ela e de novo para o perigo | estalos rápidos e um assobio que cai |
+| Prato secando | cobre a cabeça, encolhido | gorgolejo fraco que murcha |
+| Contente | dois pulinhos de braços abertos | duas notas subindo e um estalo |
+| Aflito | puxa a manga dela | estalos hesitantes e um assobio que treme |
+| "Entendi" | aceno de cabeça | um estalo e um pio para cima |
+| Curioso | cabeça tombada, espia o lenço, ajeita o prato | gorgolejo que sobe, como pergunta |
+| Susto | encolhe e protege a cabeça | — |
+
+![Gestos do Mogu e da Nagi](../previews/bond-gestures.png)
 
 **O que ele faz**
 - Mergulha e puxa alavancas submersas.
