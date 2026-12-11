@@ -1,3 +1,6 @@
+// Fonte de pincel (OFL), servida pelo próprio jogo: letras latinas com acento e os kanji
+import '@fontsource/yuji-syuku/latin-400.css';
+import '@fontsource/yuji-syuku/japanese-400.css';
 import './game-menu.css';
 import type { SettingsStore } from '../core/settings';
 import { keyCommand, PadNavigator, ScreenStack, type NavCommand } from './menu-nav';
