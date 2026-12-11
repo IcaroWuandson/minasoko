@@ -4,26 +4,47 @@ import { RAPIER, type Physics } from '../core/physics';
 import { cellRandom } from '../core/random';
 import { applyRetroMaterials, lightBothSides } from '../render/retro-material';
 import { applyWind } from '../render/wind';
-import { groveAt, trailAt } from './ground-cover';
+import { cover, groveAt, trailAt } from './ground-cover';
 import type { Terrain } from './terrain';
+import { HILL, lakeDistance } from './terrain-shape';
+import { SITES, distanceToSite } from './village-layout';
 
-export const PINE_MODEL_URL = '/assets/models/tree-pine.glb';
-/** Variações dentro do .glb (tools/blender/build-tree-pine.py). */
-export const PINE_VARIANTS = ['pine_a', 'pine_b', 'pine_c'] as const;
+/**
+ * Espécies de árvore. Cada uma é um .glb com três variações (`<espécie>_a`, `_b`, `_c`), gerado por
+ * tools/blender/build-tree-<espécie>.py. `budget` e `height` são o que os testes cobram do modelo
+ * (triângulos por variação e altura em metros, na escala 1); `trunk` é o colisor (um cilindro na
+ * origem da árvore: a copa não bloqueia); `flex` é quanto ela verga com o vento (1 = pinheiro).
+ */
+export const TREE_SPECIES = {
+  /** Pinheiro-negro: torto, de litoral. */
+  pine: { budget: 600, height: [4.5, 10], trunk: { radius: 0.26, height: 4 }, flex: 1 },
+  /** Cedro japonês (sugi): alto e reto, das encostas e do entorno do santuário. */
+  cedar: { budget: 600, height: [8, 16], trunk: { radius: 0.34, height: 6 }, flex: 0.45 },
+  /** Bordo (momiji): baixo, copa larga e vermelha, perto das casas e do santuário. */
+  maple: { budget: 600, height: [4, 7.5], trunk: { radius: 0.2, height: 1.7 }, flex: 1 },
+  /** Bambu: touceira de colmos, em moitas fechadas na parte baixa do vale. */
+  bamboo: { budget: 450, height: [5, 11], trunk: { radius: 0.45, height: 5 }, flex: 1.6 },
+} as const satisfies Record<string, { budget: number; height: readonly [number, number]; trunk: { radius: number; height: number }; flex: number }>;
 
-/** Raio do tronco na base (m, escala 1) e altura do colisor. */
-const TRUNK_RADIUS = 0.26;
-const TRUNK_HEIGHT = 4;
-/** Lado da célula do sorteio (m): no máximo uma árvore por célula. */
-const CELL = 5;
+export type TreeSpeciesId = keyof typeof TREE_SPECIES;
+export const TREE_SPECIES_IDS = Object.keys(TREE_SPECIES) as TreeSpeciesId[];
+export const TREE_VARIANTS = ['a', 'b', 'c'] as const;
+
+export function treeModelUrl(species: TreeSpeciesId): string {
+  return `/assets/models/tree-${species}.glb`;
+}
+
+/** Os .glb das espécies que carregaram (uma espécie sem modelo só deixa de ser desenhada). */
+export type TreeModels = Partial<Record<TreeSpeciesId, GLTF>>;
 
 export interface TreeSpot {
+  species: TreeSpeciesId;
   x: number;
   y: number;
   z: number;
   yaw: number;
   scale: number;
-  /** Índice em PINE_VARIANTS. */
+  /** Índice em TREE_VARIANTS. */
   variant: number;
 }
 
@@ -36,41 +57,171 @@ export interface ScatterOptions {
 }
 
 /**
- * Onde nascem os pinheiros-negros. É pinheiro de litoral: bosque denso atrás da praia, árvores
- * soltas no resto do vale. O sorteio depende só da posição, então o bosque é sempre o mesmo.
- * Nada nasce na areia, na água, em ladeira forte, nas trilhas nem no barranco da borda.
+ * Bambuzais: moitas fechadas em lugares escolhidos do vale (a borda ondula com ruído). Dois deles
+ * ficam em cima de uma trilha, que abre um corredor por dentro.
  */
-export function scatterPines(terrain: Terrain, opts: ScatterOptions): TreeSpot[] {
+export const BAMBOO_GROVES = [
+  { name: 'bambuzal do norte', x: 30, z: -63, radius: 23 },
+  { name: 'bambuzal do lago', x: -30, z: -55, radius: 17 },
+  { name: 'bambuzal das casas', x: -47, z: 9, radius: 12 },
+] as const;
+
+/** Quanto um ponto está dentro de um bambuzal: 1 no miolo, 0 na borda e fora. */
+export function bambooAt(x: number, z: number): number {
+  let inside = 0;
+  for (const g of BAMBOO_GROVES) {
+    const edge = g.radius * (0.9 + 0.36 * cover.fbm2(x * 0.06 + 31, z * 0.06 + 31, 2));
+    inside = Math.max(inside, 1 - Math.hypot(x - g.x, z - g.z) / edge);
+  }
+  return Math.max(0, inside);
+}
+
+/** O que o sorteio sabe de um lugar. */
+interface Place {
+  x: number;
+  z: number;
+  /** Altura acima do mar (m). */
+  up: number;
+  /** Bosques (ground-cover): 0 = ralo, 1 = fechado. */
+  grove: number;
+  /** Distância até o terreno nivelado mais próximo (m). */
+  site: number;
+  bamboo: number;
+  /** Margem do lago, em raios: 1 = beira d'água. */
+  lake: number;
+  /** Distância ao alto do morro do santuário, em raios do morro. */
+  hill: number;
+}
+
+interface Habitat {
+  /** Lado da célula do sorteio (m): no máximo uma árvore por célula. */
+  cell: number;
+  /** Espaço que a árvore pede em volta (m): duas árvores ficam a pelo menos a soma dos espaços. */
+  room: number;
+  /** Ladeira máxima (graus). */
+  slope: number;
+  scale: [number, number];
+  /** Chance de nascer uma árvore na célula, de 0 a 1. */
+  density: (p: Place) => number;
+  /** Variação (0, 1 ou 2) a partir de um sorteio `r` em [0, 1). */
+  variant: (r: number, p: Place) => number;
+}
+
+const pickEven = (r: number): number => (r < 0.4 ? 0 : r < 0.75 ? 1 : 2);
+
+/**
+ * Onde cada espécie gosta de nascer. A ordem é a de plantio: as primeiras escolhem lugar, as
+ * seguintes ocupam o que sobrou.
+ */
+const HABITATS: Record<TreeSpeciesId, Habitat> = {
+  // Bordo: enfeite, quase sempre sozinho. Junto das casas e do santuário, e na beira do lago
+  maple: {
+    cell: 6,
+    room: 2.8,
+    slope: 26,
+    scale: [0.85, 1.15],
+    density: (p) => {
+      if (p.up < 2.8 || p.up > 16 || p.bamboo > 0) return 0;
+      const yard = smoothstep(13, 6, p.site);
+      const shore = smoothstep(1.2, 1.3, p.lake) * smoothstep(1.62, 1.42, p.lake);
+      return Math.max(0.5 * yard, 0.25 * shore, 0.008);
+    },
+    variant: pickEven,
+  },
+  // Bambu: só dentro dos bambuzais, fechado. Na borda, mais touceiras jovens (variação c)
+  bamboo: {
+    cell: 2.4,
+    room: 0.9,
+    slope: 22,
+    scale: [0.85, 1.2],
+    density: (p) => (p.up < 2.5 ? 0 : smoothstep(0, 0.16, p.bamboo) * 0.88),
+    variant: (r, p) => pickEven(r + (p.bamboo < 0.2 ? 0.3 : 0)),
+  },
+  // Cedro: a mata das colinas e o bosque do morro do santuário
+  cedar: {
+    cell: 5,
+    room: 1.7,
+    slope: 36,
+    scale: [0.85, 1.2],
+    density: (p) => {
+      if (p.up < 5 || p.bamboo > 0) return 0;
+      const hills = smoothstep(11, 15, p.up) * (0.2 + 0.6 * p.grove);
+      const sacred = 0.6 * smoothstep(0.95, 0.75, p.hill);
+      return Math.max(hills, sacred);
+    },
+    // Os mais velhos (a) no morro do santuário
+    variant: (r, p) => pickEven(r + (p.hill < 0.95 ? -0.15 : 0.08)),
+  },
+  // Pinheiro-negro: de litoral. Bosque atrás da praia, árvores soltas no vale, raro nas colinas
+  pine: {
+    cell: 5,
+    room: 1.7,
+    slope: 27,
+    scale: [0.85, 1.25],
+    density: (p) => {
+      if (p.up < 1.7 || p.up > 34 || p.bamboo > 0) return 0;
+      // Faixa do litoral: logo acima da praia, até uns 9 m de altura
+      const coast = smoothstep(1.7, 3, p.up) * (1 - smoothstep(7, 11, p.up)) * smoothstep(0, 30, p.z);
+      const loose = 0.14 - 0.1 * Math.max(smoothstep(11, 15, p.up), smoothstep(1.0, 0.8, p.hill));
+      return Math.max(0.75 * coast, loose) * (0.3 + 0.7 * p.grove);
+    },
+    // Perto do mar, mais árvores baixas e varridas pelo vento (variação c)
+    variant: (r, p) => {
+      const pick = r + (p.up < 4.5 ? 0.25 : 0);
+      return pick < 0.42 ? 0 : pick < 0.78 ? 1 : 2;
+    },
+  },
+};
+
+/** Sal do sorteio de cada espécie (o do pinheiro é 0 desde antes de haver outras). */
+const SALT: Record<TreeSpeciesId, number> = { pine: 0, cedar: 10, maple: 20, bamboo: 30 };
+
+/**
+ * Onde nascem as árvores. O sorteio depende só da posição, então a mata é sempre a mesma.
+ * Nada nasce na areia, na água, em ladeira forte demais para a espécie, nas trilhas, nas
+ * clareiras nem colado em outra árvore.
+ */
+export function scatterTrees(terrain: Terrain, opts: ScatterOptions): TreeSpot[] {
   const spots: TreeSpot[] = [];
   const half = terrain.size / 2;
-  const cells = Math.floor(terrain.size / CELL);
-  for (let cz = 0; cz < cells; cz++) {
-    for (let cx = 0; cx < cells; cx++) {
-      const x = -half + (cx + 0.5 + (cellRandom(cx, cz, 1) - 0.5) * 0.6) * CELL;
-      const z = -half + (cz + 0.5 + (cellRandom(cx, cz, 2) - 0.5) * 0.6) * CELL;
-      const y = terrain.heightAt(x, z);
-      const up = y - opts.seaLevel;
-      if (up < 1.7 || up > 34) continue;
-      if (terrain.slopeAt(x, z) > 27) continue;
-      if (opts.waterDepth(x, y - 0.6, z) > 0) continue;
-      if (trailAt(x, z) > 0.25) continue;
-      if (opts.clearings?.some((c) => Math.hypot(x - c.x, z - c.z) < c.radius)) continue;
+  for (const species of Object.keys(HABITATS) as TreeSpeciesId[]) {
+    const habitat = HABITATS[species];
+    const salt = SALT[species];
+    const cells = Math.floor(terrain.size / habitat.cell);
+    for (let cz = 0; cz < cells; cz++) {
+      for (let cx = 0; cx < cells; cx++) {
+        const x = -half + (cx + 0.5 + (cellRandom(cx, cz, salt + 1) - 0.5) * 0.6) * habitat.cell;
+        const z = -half + (cz + 0.5 + (cellRandom(cx, cz, salt + 2) - 0.5) * 0.6) * habitat.cell;
+        const y = terrain.heightAt(x, z);
+        if (terrain.slopeAt(x, z) > habitat.slope) continue;
+        if (opts.waterDepth(x, y - 0.6, z) > 0) continue;
+        if (trailAt(x, z) > 0.25) continue;
+        if (opts.clearings?.some((c) => Math.hypot(x - c.x, z - c.z) < c.radius)) continue;
 
-      // Faixa do litoral: logo acima da praia, até uns 9 m de altura
-      const coast = smoothstep(1.7, 3, up) * (1 - smoothstep(7, 11, up)) * smoothstep(0, 30, z);
-      const density = Math.max(0.75 * coast, 0.14) * (0.3 + 0.7 * groveAt(x, z));
-      if (cellRandom(cx, cz, 3) > density) continue;
+        const place: Place = {
+          x,
+          z,
+          up: y - opts.seaLevel,
+          grove: groveAt(x, z),
+          site: Math.min(...SITES.map((s) => distanceToSite(s, x, z))),
+          bamboo: bambooAt(x, z),
+          lake: lakeDistance(x, z),
+          hill: Math.hypot(x - HILL.x, z - HILL.z) / HILL.radius,
+        };
+        if (cellRandom(cx, cz, salt + 3) > habitat.density(place)) continue;
+        if (spots.some((o) => Math.hypot(o.x - x, o.z - z) < habitat.room + HABITATS[o.species].room)) continue;
 
-      // Perto do mar, mais árvores baixas e varridas pelo vento (variação c)
-      const pick = cellRandom(cx, cz, 4) + (up < 4.5 ? 0.25 : 0);
-      spots.push({
-        x,
-        y,
-        z,
-        yaw: cellRandom(cx, cz, 5) * Math.PI * 2,
-        scale: 0.85 + 0.4 * cellRandom(cx, cz, 6),
-        variant: pick < 0.42 ? 0 : pick < 0.78 ? 1 : 2,
-      });
+        const [small, large] = habitat.scale;
+        spots.push({
+          species,
+          x,
+          y,
+          z,
+          yaw: cellRandom(cx, cz, salt + 5) * Math.PI * 2,
+          scale: small + (large - small) * cellRandom(cx, cz, salt + 6),
+          variant: habitat.variant(cellRandom(cx, cz, salt + 4), place),
+        });
+      }
     }
   }
   return spots;
@@ -79,51 +230,74 @@ export function scatterPines(terrain: Terrain, opts: ScatterOptions): TreeSpot[]
 /** Um colisor por tronco (a copa não bloqueia). */
 export function addTreeColliders(physics: Physics, spots: TreeSpot[]): void {
   for (const s of spots) {
+    const { radius, height } = TREE_SPECIES[s.species].trunk;
     physics.world.createCollider(
-      RAPIER.ColliderDesc.cylinder(TRUNK_HEIGHT / 2, TRUNK_RADIUS * s.scale).setTranslation(s.x, s.y + TRUNK_HEIGHT / 2 - 0.4, s.z),
+      RAPIER.ColliderDesc.cylinder(height / 2, radius * s.scale).setTranslation(s.x, s.y + height / 2 - 0.4, s.z),
     );
   }
 }
 
+/** Carrega os modelos das espécies. Uma que ainda não foi gerada não derruba o mundo: só fica faltando. */
+export async function loadTreeModels(load: (url: string) => Promise<GLTF>): Promise<TreeModels> {
+  const models: TreeModels = {};
+  await Promise.all(
+    TREE_SPECIES_IDS.map(async (species) => {
+      try {
+        models[species] = await load(treeModelUrl(species));
+      } catch (err) {
+        console.warn(`Árvore "${species}" não carregou`, err);
+      }
+    }),
+  );
+  return models;
+}
+
 /**
- * Desenha as árvores: uma malha instanciada por variação (três chamadas de desenho para o bosque
- * todo), com vento no vertex shader e sombra recortada pela folhagem.
+ * Desenha as árvores: uma malha instanciada por variação de cada espécie (três chamadas de desenho
+ * por espécie para a mata toda), com vento no vertex shader e sombra recortada pela folhagem.
  */
 export class Forest {
   readonly object = new THREE.Group();
 
-  constructor(gltf: GLTF, spots: TreeSpot[]) {
-    applyRetroMaterials(gltf.scene);
+  constructor(models: TreeModels, spots: TreeSpot[]) {
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
 
-    PINE_VARIANTS.forEach((name, variant) => {
-      const source = gltf.scene.getObjectByName(name) as THREE.Mesh | undefined;
-      if (!source?.isMesh) throw new Error(`Variação "${name}" não encontrada em ${PINE_MODEL_URL}`);
-      const mine = spots.filter((s) => s.variant === variant);
-      const material = applyWind(lightBothSides((source.material as THREE.MeshLambertMaterial).clone()));
-      const mesh = new THREE.InstancedMesh(source.geometry, material, mine.length);
-      mine.forEach((s, i) => {
-        position.set(s.x, s.y - 0.1, s.z);
-        quaternion.setFromAxisAngle(up, s.yaw);
-        scale.setScalar(s.scale);
-        mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
+    for (const species of TREE_SPECIES_IDS) {
+      const gltf = models[species];
+      if (!gltf) continue;
+      applyRetroMaterials(gltf.scene);
+      const flex = TREE_SPECIES[species].flex;
+      TREE_VARIANTS.forEach((letter, variant) => {
+        const name = `${species}_${letter}`;
+        const source = gltf.scene.getObjectByName(name) as THREE.Mesh | undefined;
+        if (!source?.isMesh) throw new Error(`Variação "${name}" não encontrada em ${treeModelUrl(species)}`);
+        const mine = spots.filter((s) => s.species === species && s.variant === variant);
+        const material = applyWind(lightBothSides((source.material as THREE.MeshLambertMaterial).clone()), flex);
+        const mesh = new THREE.InstancedMesh(source.geometry, material, mine.length);
+        mine.forEach((s, i) => {
+          position.set(s.x, s.y - 0.1, s.z);
+          quaternion.setFromAxisAngle(up, s.yaw);
+          scale.setScalar(s.scale);
+          mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.name = `forest-${name}`;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        // A caixa de recorte de malhas instanciadas não acompanha o vento; a mata é sempre desenhada
+        mesh.frustumCulled = false;
+        // Sombra com o mesmo recorte e o mesmo vento da folhagem
+        mesh.customDepthMaterial = applyWind(
+          new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: material.map, alphaTest: material.alphaTest }),
+          flex,
+        );
+        this.object.add(mesh);
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.name = `forest-${name}`;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      // A caixa de recorte de malhas instanciadas não acompanha o vento; o bosque é sempre desenhado
-      mesh.frustumCulled = false;
-      // Sombra com o mesmo recorte e o mesmo vento da folhagem
-      mesh.customDepthMaterial = applyWind(
-        new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: material.map, alphaTest: material.alphaTest }),
-      );
-      this.object.add(mesh);
-    });
+    }
   }
 }
 
