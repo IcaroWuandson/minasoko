@@ -27,6 +27,7 @@ export type NagiClipName =
   | 'fall'
   | 'land'
   | 'landRun'
+  | 'roll'
   | 'hang'
   | 'shimmy'
   | 'climb';
@@ -662,6 +663,104 @@ const landRunDip: Pose = {
   forearm_R: [-60, 0, 0],
 };
 
+// Rolamento para a frente: os quadris dão a volta inteira (x de 0 a 360) enquanto o corpo se fecha
+// numa bola. hipsY mantém a bola rolando no chão; a física leva a cápsula para a frente.
+const TUCK: Pose = {
+  spine: [38, 0, 0],
+  chest: [28, 0, 0],
+  neck: [22, 0, 0],
+  head: [28, 0, 0],
+  thigh_L: [-125, 0, 8],
+  thigh_R: [-118, 0, -8],
+  shin_L: [132, 0, 0],
+  shin_R: [128, 0, 0],
+  foot_L: [10, 0, 0],
+  foot_R: [10, 0, 0],
+  upperArm_L: [-60, 0, 16],
+  upperArm_R: [-55, 0, -16],
+  forearm_L: [-105, 0, 0],
+  forearm_R: [-100, 0, 0],
+};
+const rollDive: Pose = {
+  // mergulho: joelhos dobram, mãos vão ao chão
+  hipsY: -0.2,
+  hipsZ: 0.08,
+  hips: [50, 0, 0],
+  spine: [26, 0, 0],
+  chest: [16, 0, 0],
+  neck: [14, 0, 0],
+  head: [18, 0, 0],
+  thigh_L: [-112, 0, 6],
+  thigh_R: [-84, 0, -6],
+  shin_L: [108, 0, 0],
+  shin_R: [92, 0, 0],
+  foot_L: [-18, 0, 0],
+  foot_R: [14, 0, 0],
+  upperArm_L: [-78, 0, 8],
+  upperArm_R: [-70, 0, -8],
+  forearm_L: [-40, 0, 0],
+  forearm_R: [-45, 0, 0],
+};
+const rollOver = with_(TUCK, {
+  // ombros no chão, mãos ainda apoiando
+  hipsY: -0.44,
+  hipsZ: 0.1,
+  hips: [125, 0, 0],
+  upperArm_L: [-100, 0, 12],
+  upperArm_R: [-92, 0, -12],
+  forearm_L: [-70, 0, 0],
+  forearm_R: [-70, 0, 0],
+});
+const rollBack = with_(TUCK, { hipsY: -0.66, hips: [205, 0, 0] }); // de costas no chão
+const rollUp = with_(TUCK, {
+  // sentada, os pés chegam ao chão e os braços soltam
+  hipsY: -0.64,
+  hipsZ: -0.06,
+  hips: [290, 0, 0],
+  head: [16, 0, 0],
+  upperArm_L: [-40, 0, 14],
+  upperArm_R: [-36, 0, -14],
+  forearm_L: [-70, 0, 0],
+  forearm_R: [-70, 0, 0],
+});
+const rollSquat: Pose = {
+  // de cócoras, já de frente: o peso passa para os pés
+  hipsY: -0.42,
+  hipsZ: -0.08,
+  hips: [360, 0, 0],
+  spine: [30, 0, 0],
+  chest: [8, 0, 0],
+  neck: [-10, 0, 0],
+  head: [-12, 0, 0],
+  thigh_L: [-84, 0, 8],
+  thigh_R: [-70, 0, -8],
+  shin_L: [112, 0, 0],
+  shin_R: [108, 0, 0],
+  foot_L: [-30, 0, 0],
+  foot_R: [-36, 0, 0],
+  upperArm_L: [-20, 0, 14],
+  upperArm_R: [10, 0, -14],
+  forearm_L: [-55, 0, 0],
+  forearm_R: [-45, 0, 0],
+};
+const rollRise: Pose = {
+  // levantando; o resto da subida é o fade para o chão
+  hipsY: -0.26,
+  hips: [360, 0, 0],
+  spine: [16, 0, 0],
+  head: [-8, 0, 0],
+  thigh_L: [-58, 0, 5],
+  thigh_R: [-48, 0, -5],
+  shin_L: [86, 0, 0],
+  shin_R: [80, 0, 0],
+  foot_L: [-28, 0, 0],
+  foot_R: [-32, 0, 0],
+  upperArm_L: [-6, 0, 12],
+  upperArm_R: [8, 0, -12],
+  forearm_L: [-35, 0, 0],
+  forearm_R: [-30, 0, 0],
+};
+
 // Pendurada: braços para cima e para a frente (mãos na quina), corpo levemente para a parede
 const hangA: Pose = {
   spine: [4, 0, 0],
@@ -753,6 +852,16 @@ export function createNagiClips(): Record<NagiClipName, THREE.AnimationClip> {
     landRun: makeClip('landRun', [
       [0, landRunDip],
       [0.25, landRise],
+    ]),
+    // Duração 1: o tempo é o progresso do rolamento na física
+    roll: makeClip('roll', [
+      [0, idleA],
+      [0.2, rollDive],
+      [0.36, rollOver],
+      [0.56, rollBack],
+      [0.68, rollUp],
+      [0.86, rollSquat],
+      [1, rollRise],
     ]),
     hang: cycle('hang', 4.8, [hangA, hangB, hangA, hangC]),
     shimmy: cycle('shimmy', 0.8, [shimmyReach, hangA, mirror(shimmyReach), hangA]),

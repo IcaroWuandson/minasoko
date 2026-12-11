@@ -19,14 +19,15 @@ export interface AnimationInput {
   readonly airborneTime: number;
   readonly shimmyVelocity: number;
   readonly climbProgress: number;
+  readonly rollProgress: number;
 }
 
-export type AnimGroup = 'ground' | 'crouch' | 'air' | 'land' | 'hang' | 'climb';
-const GROUPS: AnimGroup[] = ['ground', 'crouch', 'air', 'land', 'hang', 'climb'];
+export type AnimGroup = 'ground' | 'crouch' | 'air' | 'land' | 'roll' | 'hang' | 'climb';
+const GROUPS: AnimGroup[] = ['ground', 'crouch', 'air', 'land', 'roll', 'hang', 'climb'];
 
 /** Tempo (s) do fade para entrar em cada grupo, e para sair dele. */
-const FADE_IN: Record<AnimGroup, number> = { ground: 0.2, crouch: 0.24, air: 0.12, land: 0.08, hang: 0.1, climb: 0.06 };
-const FADE_OUT: Record<AnimGroup, number> = { ground: 0.14, crouch: 0.24, air: 0.12, land: 0.22, hang: 0.12, climb: 0.2 };
+const FADE_IN: Record<AnimGroup, number> = { ground: 0.2, crouch: 0.24, air: 0.12, land: 0.08, roll: 0.13, hang: 0.1, climb: 0.06 };
+const FADE_OUT: Record<AnimGroup, number> = { ground: 0.14, crouch: 0.24, air: 0.12, land: 0.22, roll: 0.22, hang: 0.12, climb: 0.2 };
 
 /** Queda (m/s) a partir da qual a aterrissagem aparece, e a que dá a aterrissagem inteira. */
 const LAND_MIN = 6;
@@ -52,11 +53,11 @@ export class NagiAnimator {
   readonly mixer: THREE.AnimationMixer;
   group: AnimGroup = 'ground';
   /** Pesos finais dos grupos (com easing, somando 1). */
-  readonly groupWeight: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, hang: 0, climb: 0 };
+  readonly groupWeight: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, roll: 0, hang: 0, climb: 0 };
   /** Metros percorridos por ciclo (dois passos) em cada passada, medidos nos clipes. */
   readonly stride: Record<GaitClip, number>;
   /** Rampas lineares de cada grupo, antes do easing. */
-  private readonly groupRamp: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, hang: 0, climb: 0 };
+  private readonly groupRamp: Record<AnimGroup, number> = { ground: 1, crouch: 0, air: 0, land: 0, roll: 0, hang: 0, climb: 0 };
 
   private readonly actions: Record<NagiClipName, THREE.AnimationAction>;
   /** Velocidades suavizadas: a física muda em 1 ou 2 quadros, a pose não pode. */
@@ -97,6 +98,7 @@ export class NagiAnimator {
       crouchWalk: Math.max(strideOf(clips.crouchWalk), 1),
     };
     this.actions.climb.timeScale = 0; // tempo controlado pelo progresso da subida
+    this.actions.roll.timeScale = 0; // idem, pelo progresso do rolamento
     this.actions.idle.setEffectiveWeight(1);
     this.mixer.update(0);
   }
@@ -105,7 +107,9 @@ export class NagiAnimator {
     this.time += dt;
     const rawSpeed = Math.hypot(p.velocity.x, p.velocity.z);
     const k = 1 - Math.exp(-16 * dt);
-    this.animSpeed += (rawSpeed - this.animSpeed) * k;
+    // Rolando, a velocidade é a do rolamento, não a de uma passada: a passada fica como estava
+    // (ela está sumindo) em vez de disparar a correr
+    if (p.state !== 'roll') this.animSpeed += (rawSpeed - this.animSpeed) * k;
     this.animShimmy += (p.shimmyVelocity - this.animShimmy) * k;
     const speed = this.animSpeed;
 
@@ -119,7 +123,10 @@ export class NagiAnimator {
     let target: AnimGroup;
     if (p.state === 'climb') target = 'climb';
     else if (p.state === 'hang') target = 'hang';
-    else if (airborne) target = 'air';
+    else if (p.state === 'roll') {
+      target = 'roll';
+      this.landTimer = 0; // rolar ao pousar substitui a aterrissagem
+    } else if (airborne) target = 'air';
     else {
       if (this.group === 'air' && p.landImpact > LAND_MIN) {
         this.landMoving = smoothstep(1.5, 4.5, rawSpeed);
@@ -196,6 +203,10 @@ export class NagiAnimator {
     // Fora da subida o clipe fica onde parou (no fim), para sumir sem pular de pose
     if (p.state === 'climb') this.actions.climb.time = Math.min(p.climbProgress, 0.999);
     this.setWeight('climb', G.climb);
+
+    // ---- rolando: idem; fora do rolamento o clipe fica no fim (levantando) enquanto some ----
+    if (p.state === 'roll') this.actions.roll.time = Math.min(p.rollProgress, 0.999);
+    this.setWeight('roll', G.roll);
 
     this.mixer.update(dt);
     this.proceduralLayers(dt, p, speed, idleW);

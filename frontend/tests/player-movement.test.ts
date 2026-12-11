@@ -185,6 +185,68 @@ describe('resposta ao controle', () => {
   });
 });
 
+describe('rolamento', () => {
+  it('rola para a frente uns 4 m e levanta', () => {
+    sim.placeAt(-5, 4);
+    sim.move(0, -1);
+    sim.step(0.3); // vira para +Z
+    sim.move(0, 0);
+    sim.step(0.4);
+    const z0 = sim.feet.z;
+    sim.press('roll');
+    sim.step(0.1);
+    expect(sim.player.state).toBe('roll');
+    expect(sim.player.collider.halfHeight()).toBeLessThan(0.3); // cápsula baixa
+    sim.step(cfg.rollTime);
+    expect(sim.player.state).toBe('move');
+    expect(sim.player.crouching).toBe(false);
+    expect(sim.feet.z - z0).toBeGreaterThan(3.2);
+    expect(sim.feet.z - z0).toBeLessThan(4.8);
+  });
+
+  it('rola na direção do direcional e não dá para emendar um rolamento no outro', () => {
+    sim.placeAt(-5, 4);
+    sim.move(1, 0);
+    sim.press('roll');
+    sim.step(0.3);
+    expect(sim.player.state).toBe('roll');
+    expect(sim.player.velocity.x).toBeGreaterThan(cfg.rollSpeed * 0.9);
+    sim.step(cfg.rollTime - 0.3 + 0.02);
+    expect(sim.player.state).toBe('move');
+    sim.press('roll');
+    sim.step(0.05);
+    expect(sim.player.state).toBe('move'); // ainda no intervalo
+  });
+
+  it('no ar não rola; apertado pouco antes de pousar, rola ao tocar o chão', () => {
+    sim.placeAt(-5, 4);
+    sim.move(1, 0);
+    sim.press('jump');
+    sim.step(0.2);
+    sim.press('roll');
+    sim.step(0.1);
+    expect(sim.player.state).toBe('move');
+    sim.pressed.delete('roll');
+    for (let i = 0; i < 60 && !sim.player.grounded; i++) {
+      if (sim.player.velocity.y < -8) sim.press('roll');
+      sim.step(1 / 60);
+    }
+    sim.step(0.05);
+    expect(sim.player.state).toBe('roll');
+    sim.step(1);
+  });
+
+  it('rola para dentro do túnel baixo e fica agachada lá dentro', () => {
+    sim.placeAt(-18, 8.6);
+    sim.move(0, -1);
+    sim.press('roll');
+    sim.step(cfg.rollTime + 0.1);
+    expect(sim.player.state).toBe('move');
+    expect(sim.feet.z).toBeGreaterThan(10.5);
+    expect(sim.player.crouching).toBe(true);
+  });
+});
+
 describe('bordas', () => {
   it.each([
     [2.4, -4.5],

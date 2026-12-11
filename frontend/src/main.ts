@@ -18,7 +18,7 @@ import { DeepWaterGuard } from './player/deep-water-guard';
 import { Hud } from './ui/hud';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
 
-const STATE_LABEL: Record<string, string | undefined> = { hang: 'pendurada', climb: 'subindo' };
+const STATE_LABEL: Record<string, string | undefined> = { hang: 'pendurada', climb: 'subindo', roll: 'rolando' };
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -88,6 +88,10 @@ async function main(): Promise<void> {
   gp.add(playerConfig, 'landSlow', 0, 1);
   gp.add(playerConfig, 'turnTime', 0.02, 0.3);
   gp.add(playerConfig, 'maxTurnSpeed', 4, 40);
+  gp.add(playerConfig, 'rollTime', 0.3, 1.2);
+  gp.add(playerConfig, 'rollSpeed', 3, 14);
+  gp.add(playerConfig, 'rollEndSpeed', 0, 8);
+  gp.add(playerConfig, 'rollSteer', 0, 6);
   const gc = debug.gui.addFolder('Câmera');
   gc.add(cameraConfig, 'distance', 2, 12);
   gc.add(cameraConfig, 'height', 0.5, 3);

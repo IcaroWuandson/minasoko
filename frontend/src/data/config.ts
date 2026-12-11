@@ -24,6 +24,12 @@ export const playerConfig = {
   height: 1.8,
   stepHeight: 0.4,
   maxSlopeDeg: 45,
+  // Rolamento: sai rápido, perde velocidade no fim e passa por baixo do que só passa agachada
+  rollTime: 0.6, // s
+  rollSpeed: 7.5, // m/s na saída
+  rollEndSpeed: 4, // m/s ao levantar
+  rollSteer: 1.5, // rad/s que dá para curvar durante o rolamento
+  rollCooldown: 0.25, // s até poder rolar de novo
   // Agachar
   crouchSpeed: 2.2,
   crouchHeight: 1.1,

@@ -3,11 +3,12 @@ import { RAPIER, type Physics } from '../core/physics';
 import type { Input } from '../core/input';
 import { playerConfig as cfg } from '../data/config';
 
-/** move: chão/ar normal · hang: pendurada numa borda · climb: subindo a borda */
-export type PlayerState = 'move' | 'hang' | 'climb';
+/** move: chão/ar normal · roll: rolando no chão · hang: pendurada numa borda · climb: subindo a borda */
+export type PlayerState = 'move' | 'roll' | 'hang' | 'climb';
 
 const QUERY_FLAGS = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Controlador de personagem cinemático (Rapier KinematicCharacterController):
@@ -43,6 +44,9 @@ export class PlayerController {
   /** Subindo de um pulo com o botão ainda segurado (soltar corta a subida). */
   private jumpRising = false;
   private landSlowTimer = 0;
+  private rollT = 0;
+  private rollCooldown = 0;
+  private readonly rollDir = new THREE.Vector3();
   private grabCooldown = 0;
   private readonly standHalf = cfg.height / 2 - cfg.radius;
   private readonly crouchHalf = cfg.crouchHeight / 2 - cfg.radius;
@@ -90,6 +94,11 @@ export class PlayerController {
     return this.airTime;
   }
 
+  /** Progresso do rolamento (0 a 1). */
+  get rollProgress(): number {
+    return this.state === 'roll' ? this.rollT : 0;
+  }
+
   /** Progresso da subida da borda (0 a 1). */
   get climbProgress(): number {
     return this.state === 'climb' ? this.climbT : 0;
@@ -110,8 +119,10 @@ export class PlayerController {
     this.prevFacing = this.facing;
     this.shimmyVelocity = 0;
     this.grabCooldown = Math.max(0, this.grabCooldown - dt);
+    this.rollCooldown = Math.max(0, this.rollCooldown - dt);
 
-    if (this.state === 'hang') this.updateHang(dt, input);
+    if (this.state === 'roll') this.updateRoll(dt);
+    else if (this.state === 'hang') this.updateHang(dt, input);
     else if (this.state === 'climb') this.updateClimb(dt);
     else this.updateMove(dt, input);
 
@@ -122,6 +133,13 @@ export class PlayerController {
   // ---------- estado: mover ----------
 
   private updateMove(dt: number, input: Input): void {
+    // Rolar (só no chão; apertado no ar, fica guardado e sai ao pousar)
+    if (this.grounded && this.rollCooldown <= 0 && input.consume('roll')) {
+      this.startRoll();
+      this.updateRoll(dt);
+      return;
+    }
+
     // Agachar (só no chão); correr ou pular levanta, se houver espaço
     if (input.consume('crouch') && this.grounded) this.setCrouch(!this.crouching);
     if (this.crouching && input.sprint) this.setCrouch(false);
@@ -172,29 +190,8 @@ export class PlayerController {
         this.jumpRising = false;
       }
     }
-    const gravity = cfg.gravity * (this.velocity.y < 0 ? cfg.fallGravityScale : 1);
-    this.velocity.y = Math.max(this.velocity.y - gravity * dt, -cfg.maxFallSpeed);
-    const fallSpeed = -this.velocity.y;
-
-    // Movimento com colisão
-    // No chão não se empurra para baixo: a aderência (snap) já mantém os pés no piso. Empurrar
-    // contra o chão fazia o Rapier devolver movimento zero em alguns passos (trancos no plano,
-    // travar em escadas e rampas).
-    const desiredY = wasGrounded && this.velocity.y < 0 ? 0 : this.velocity.y * dt;
-    const desired = { x: this.velocity.x * dt, y: desiredY, z: this.velocity.z * dt };
-    this.cc.computeColliderMovement(this.collider, desired, QUERY_FLAGS);
-    const moved = this.cc.computedMovement();
-    const t = this.body.translation();
-    const next = new THREE.Vector3(t.x + moved.x, t.y + moved.y, t.z + moved.z);
-    this.body.setNextKinematicTranslation(next);
-
-    this.grounded = this.cc.computedGrounded();
-    if (this.grounded && this.velocity.y < 0) this.velocity.y = 0;
-    if (this.velocity.y > 0 && moved.y < desired.y * 0.5) this.velocity.y = 0; // bateu a cabeça
-    if (dt > 0) {
-      this.velocity.x = moved.x / dt;
-      this.velocity.z = moved.z / dt;
-    }
+    const fallSpeed = this.applyGravity(dt);
+    const next = this.moveWithCollision(dt, wasGrounded);
 
     // Pouso: guarda o impacto; se for pesado, perde parte da velocidade e demora a rearrancar
     if (this.grounded && !wasGrounded) {
@@ -223,6 +220,81 @@ export class PlayerController {
     // (airTime evita agarrar num quadro isolado "no ar" enquanto anda no chão)
     if (!this.grounded && this.airTime > 0.08 && this.grabCooldown <= 0 && this.velocity.y < 3 && this.wish.lengthSq() > 0.1) {
       this.tryGrab(next, this.wish.clone().normalize());
+    }
+  }
+
+  /** Aplica a gravidade (mais pesada na queda) e devolve a velocidade de queda resultante. */
+  private applyGravity(dt: number): number {
+    const gravity = cfg.gravity * (this.velocity.y < 0 ? cfg.fallGravityScale : 1);
+    this.velocity.y = Math.max(this.velocity.y - gravity * dt, -cfg.maxFallSpeed);
+    return -this.velocity.y;
+  }
+
+  /** Move a cápsula pela velocidade atual, com colisão; atualiza `grounded` e devolve a nova posição. */
+  private moveWithCollision(dt: number, wasGrounded: boolean): THREE.Vector3 {
+    // No chão não se empurra para baixo: a aderência (snap) já mantém os pés no piso. Empurrar
+    // contra o chão fazia o Rapier devolver movimento zero em alguns passos (trancos no plano,
+    // travar em escadas e rampas).
+    const desiredY = wasGrounded && this.velocity.y < 0 ? 0 : this.velocity.y * dt;
+    const desired = { x: this.velocity.x * dt, y: desiredY, z: this.velocity.z * dt };
+    this.cc.computeColliderMovement(this.collider, desired, QUERY_FLAGS);
+    const moved = this.cc.computedMovement();
+    const t = this.body.translation();
+    const next = new THREE.Vector3(t.x + moved.x, t.y + moved.y, t.z + moved.z);
+    this.body.setNextKinematicTranslation(next);
+
+    this.grounded = this.cc.computedGrounded();
+    if (this.grounded && this.velocity.y < 0) this.velocity.y = 0;
+    if (this.velocity.y > 0 && moved.y < desired.y * 0.5) this.velocity.y = 0; // bateu a cabeça
+    if (dt > 0) {
+      this.velocity.x = moved.x / dt;
+      this.velocity.z = moved.z / dt;
+    }
+    return next;
+  }
+
+  // ---------- estado: rolando ----------
+
+  /** Começa a rolar para onde o direcional aponta (ou para a frente, sem direcional). */
+  private startRoll(): void {
+    if (this.wish.lengthSq() > 0.01) this.rollDir.copy(this.wish).normalize();
+    else this.rollDir.set(Math.sin(this.facing), 0, Math.cos(this.facing));
+    this.state = 'roll';
+    this.rollT = 0;
+    this.jumpRising = false;
+    this.landSlowTimer = 0;
+    this.setCrouch(true); // cápsula baixa: rola por baixo do que só passa agachada
+  }
+
+  private updateRoll(dt: number): void {
+    this.rollT = Math.min(1, this.rollT + dt / cfg.rollTime);
+
+    // Dá para curvar um pouco, não para mudar de ideia
+    if (this.wish.lengthSq() > 0.01) {
+      const diff = angleDiff(Math.atan2(this.rollDir.x, this.rollDir.z), Math.atan2(this.wish.x, this.wish.z));
+      const maxStep = cfg.rollSteer * dt;
+      this.rollDir.applyAxisAngle(UP, THREE.MathUtils.clamp(diff, -maxStep, maxStep));
+    }
+    const heading = Math.atan2(this.rollDir.x, this.rollDir.z);
+    const turn = angleDiff(this.facing, heading);
+    this.facing += THREE.MathUtils.clamp(turn, -cfg.maxTurnSpeed * dt, cfg.maxTurnSpeed * dt);
+
+    // Sai rápido e perde velocidade na segunda metade, até a de levantar
+    const speed = THREE.MathUtils.lerp(cfg.rollSpeed, cfg.rollEndSpeed, smoothstep(0.45, 1, this.rollT));
+    this.velocity.x = this.rollDir.x * speed;
+    this.velocity.z = this.rollDir.z * speed;
+
+    const wasGrounded = this.grounded;
+    this.airTime = this.grounded ? 0 : this.airTime + dt;
+    this.applyGravity(dt);
+    this.moveWithCollision(dt, wasGrounded);
+
+    // Acabou: volta ao movimento normal. Sem espaço para levantar (rolou para baixo de algo),
+    // fica agachada. Se rolar para fora de uma beirada, termina a cambalhota no ar.
+    if (this.rollT >= 1) {
+      this.state = 'move';
+      this.rollCooldown = cfg.rollCooldown;
+      this.setCrouch(false);
     }
   }
 
@@ -434,6 +506,7 @@ export class PlayerController {
     this.velocity.set(0, 0, 0);
     this.jumpRising = false;
     this.landSlowTimer = 0;
+    this.rollCooldown = 0;
     this.readFeet(this.currPos);
     this.prevPos.copy(this.currPos);
   }
