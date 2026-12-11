@@ -72,7 +72,8 @@
 
 .menu-header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 14px; margin-bottom: 10px; background: var(--stroke-thin-img) left bottom / 100% 9px no-repeat; }
 .menu-title { margin: 0; font-size: 30px; font-weight: 400; letter-spacing: 0.03em; }
-.menu[data-mode="title"][data-root="true"] .menu-title { font-size: 58px; letter-spacing: 0.08em; }
+/* O selo do título só existe na tela de início */
+.menu-title-seal { display: none; }
 :where(.menu button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .menu-back { font-size: 17px; opacity: 0.7; }
 .menu-back:hover { opacity: 1; color: var(--seal); }
@@ -158,12 +159,47 @@
 .map-key-trail { background: repeating-linear-gradient(90deg, var(--wood) 0 5px, transparent 5px 9px); border: 0; height: 3px; }
 .map-key-slope { background: repeating-linear-gradient(120deg, rgb(26 20 32 / 0.5) 0 2px, transparent 2px 6px); }
 
+/*
+ * Tela de início: o rolo fica guardado. O nome do jogo e as opções vão soltos à esquerda,
+ * em letra clara, e a cena escurece só desse lado para o resto do mundo aparecer inteiro.
+ */
+.menu[data-mode="title"][data-root="true"] { color: var(--paper); }
+.menu[data-mode="title"][data-root="true"] .menu-veil {
+  background:
+    linear-gradient(90deg, rgb(13 10 16 / 0.8), rgb(13 10 16 / 0.5) 28%, rgb(13 10 16 / 0) 58%),
+    linear-gradient(0deg, rgb(13 10 16 / 0.5), rgb(13 10 16 / 0) 30%);
+}
+.menu[data-mode="title"][data-root="true"] .scroll { width: 100%; height: 100%; filter: none; }
+.menu[data-mode="title"][data-root="true"] .scroll-rod,
+.menu[data-mode="title"][data-root="true"] .scroll-side { display: none; }
+.menu[data-mode="title"][data-root="true"] .scroll-paper { background: none; border: 0; box-shadow: none; animation: none; grid-template-columns: minmax(0, 1fr); }
+.menu[data-mode="title"][data-root="true"] .scroll-content { padding: clamp(24px, 7vh, 72px) 5vw clamp(16px, 4vh, 36px) clamp(24px, 7vw, 110px); animation: ink-in 0.9s both; }
+.menu[data-mode="title"][data-root="true"] .menu-header { justify-content: flex-start; align-items: center; gap: clamp(12px, 2vw, 28px); padding-bottom: 0; margin-bottom: 0; background: none; }
+.menu[data-mode="title"][data-root="true"] .menu-title {
+  font-size: clamp(56px, 9.5vw, 148px); line-height: 1; letter-spacing: 0.06em;
+  text-shadow: 0 3px 22px rgb(13 10 16 / 0.85), 0 0 2px rgb(13 10 16 / 0.9);
+}
+.menu[data-mode="title"][data-root="true"] .menu-title-seal { display: grid; width: clamp(48px, 6vw, 86px); height: clamp(48px, 6vw, 86px); font-size: clamp(17px, 2.2vw, 31px); }
+.menu[data-mode="title"][data-root="true"] .menu-list { justify-content: flex-start; padding-top: clamp(20px, 13vh, 150px); }
+.menu[data-mode="title"][data-root="true"] .menu-item { width: min(100%, 430px); font-size: clamp(22px, 2.3vw, 30px); text-shadow: 0 2px 10px rgb(13 10 16 / 0.9); opacity: 0.82; transition: opacity 0.12s, padding-left 0.12s; }
+/* Escolhido: a pincelada é clara e a letra, de tinta */
+.menu[data-mode="title"][data-root="true"] .menu-item.focused { background-image: var(--stroke-light-img); color: var(--ink); text-shadow: none; opacity: 1; padding-left: 20px; }
+.menu[data-mode="title"][data-root="true"] .menu-hint { opacity: 0.7; text-shadow: 0 1px 6px rgb(13 10 16 / 0.9); }
+
+/* Passeio da câmera: as opções e o escurecido saem da frente; fica só o nome do jogo, menor, no canto */
+.menu[data-mode="title"] .menu-veil, .menu[data-mode="title"] .menu-body, .menu[data-mode="title"] .menu-hint { transition: opacity 0.8s, visibility 0s; }
+.menu[data-mode="title"] .menu-header { transform-origin: left top; transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.9s; }
+.menu[data-tour="true"] .menu-veil, .menu[data-tour="true"] .menu-body, .menu[data-tour="true"] .menu-hint { opacity: 0; visibility: hidden; transition: opacity 0.8s, visibility 0s 0.8s; }
+.menu[data-tour="true"] .menu-header { transform: scale(0.42); opacity: 0.85; }
+
 /* Janelas estreitas ou baixas: some a coluna do kanji e as telas viram uma coluna só */
 @media (max-width: 720px), (max-height: 480px) {
   .scroll-side { display: none; }
   .scroll-content { padding: 16px 20px 10px 26px; }
   .menu-title { font-size: 24px; }
-  .menu[data-mode="title"][data-root="true"] .menu-title { font-size: 40px; }
+  .menu[data-mode="title"][data-root="true"] .scroll-content { padding: 20px 20px 12px 24px; }
+  .menu[data-mode="title"][data-root="true"] .menu-title { font-size: clamp(38px, 11vw, 64px); }
+  .menu[data-mode="title"][data-root="true"] .menu-list { padding-top: 5vh; }
   .menu-item { font-size: 20px; padding-block: 7px; }
   .help, .map { grid-template-columns: minmax(0, 1fr); }
   .map { overflow-y: auto; }
@@ -173,5 +209,8 @@
   .settings-row { grid-template-columns: minmax(0, 1fr) minmax(0, 130px) 58px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu.open .scroll-paper, .menu.open .scroll-rod, .menu.open .scroll-content, .menu.open .scroll-side, .map-marker::after { animation: none; }
+  .menu.open .scroll-paper, .menu.open .scroll-rod, .menu.open .scroll-content, .menu.open .scroll-side, .map-marker::after,
+  .menu[data-mode="title"][data-root="true"] .scroll-content { animation: none; }
+  .menu[data-mode="title"][data-root="true"] .menu-item { transition: none; }
+  .menu[data-mode="title"] .menu-veil, .menu[data-mode="title"] .menu-body, .menu[data-mode="title"] .menu-hint, .menu[data-mode="title"] .menu-header { transition: none; }
 }

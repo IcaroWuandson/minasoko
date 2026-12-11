@@ -11,6 +11,9 @@ export class GameSounds {
   private buffer: AudioBuffer | null = null;
   private wind: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; level: GainNode } | null = null;
   private windTime = 0;
+  private fire: { source: AudioBufferSourceNode; level: GainNode } | null = null;
+  private fireOn = false;
+  private nextCrackle = 0.5;
 
   /** `output`: o canal de efeitos, que já obedece aos volumes do jogador. */
   constructor(
@@ -99,8 +102,70 @@ export class GameSounds {
     this.wind.level.gain.setTargetAtTime(target, t, on ? 0.8 : 0.25);
   }
 
-  /** Todo frame, enquanto se joga: as rajadas do vento. */
+  /** Pedra de amolar correndo pelo fio da lâmina: um raspado comprido, áspero e agudo. */
+  scrape(): void {
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime + 0.005;
+    const vary = 0.9 + Math.random() * 0.2;
+    this.burst(t, 0.42, { type: 'bandpass', from: 2600 * vary, to: 4800 * vary, q: 2.4, volume: 0.1, attack: 0.08 });
+    this.burst(t, 0.4, { type: 'bandpass', from: 900, to: 1500 * vary, q: 1.2, volume: 0.05, attack: 0.08 });
+  }
+
+  /** Tinido leve do aço ao erguer a lâmina: dois tons agudos que somem devagar. */
+  ring(): void {
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime + 0.005;
+    for (const [freq, volume] of [[2950, 0.035], [4420, 0.02]] as const) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      osc.connect(gain).connect(this.output);
+      osc.start(t);
+      osc.stop(t + 1);
+    }
+  }
+
+  /**
+   * Fogueira por perto (tela de início): um sopro grave contínuo e estalos de lenha ao acaso.
+   * Liga e desliga aos poucos, como o vento.
+   */
+  setFire(on: boolean): void {
+    const t = this.ctx.currentTime;
+    if (on && !this.fire) {
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.noiseBuffer();
+      source.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      const level = this.ctx.createGain();
+      level.gain.setValueAtTime(0.0001, t);
+      source.connect(filter).connect(level).connect(this.output);
+      source.start(t);
+      this.fire = { source, level };
+    }
+    if (!this.fire) return;
+    this.fireOn = on;
+    this.fire.level.gain.cancelScheduledValues(t);
+    this.fire.level.gain.setTargetAtTime(on ? 0.09 : 0.0001, t, on ? 0.6 : 0.25);
+  }
+
+  /** Todo frame, enquanto o mundo anda: as rajadas do vento e os estalos da fogueira. */
   update(frameDt: number): void {
+    if (this.fireOn && this.ctx.state === 'running') {
+      this.nextCrackle -= frameDt;
+      if (this.nextCrackle <= 0) {
+        // Estalos vêm em rajadas: às vezes dois ou três seguidos, às vezes um silêncio comprido
+        this.nextCrackle = Math.random() < 0.35 ? 0.04 + Math.random() * 0.1 : 0.2 + Math.random() * 0.9;
+        const t = this.ctx.currentTime + 0.005;
+        const sharp = 1400 + Math.random() * 2600;
+        this.burst(t, 0.012 + Math.random() * 0.03, { type: 'bandpass', from: sharp, to: sharp * 0.6, q: 1.6, volume: 0.05 + Math.random() * 0.13, attack: 0.002 });
+      }
+    }
     if (!this.wind) return;
     this.windTime += frameDt;
     const gust = this.noise.fbm2(this.windTime * 0.13, 3.7, 3); // -1 a 1, lento

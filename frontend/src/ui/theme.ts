@@ -19,6 +19,8 @@ export function applyTheme(root: HTMLElement = document.documentElement): void {
     '--lantern': palette.lanternLight,
     '--paper-img': `url(${paintWashi(palette.shoji).toDataURL()})`,
     '--stroke-img': `url(${paintBrushStroke(palette.ink, 11).toDataURL()})`,
+    // Pincelada clara, para ficar sobre a cena escura (abertura e tela de título)
+    '--stroke-light-img': `url(${paintBrushStroke(palette.shoji, 17, 640, 44).toDataURL()})`,
     '--stroke-thin-img': `url(${paintBrushStroke(palette.ink, 23, 640, 28).toDataURL()})`,
     '--seal-mask': `url(${paintSeal().toDataURL()})`,
   };

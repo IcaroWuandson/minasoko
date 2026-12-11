@@ -15,11 +15,13 @@ export interface DistantBackdropOptions {
  */
 export class DistantBackdrop {
   readonly object = new THREE.Group();
+  /** As cores já vêm pintadas nos vértices; `color` tinge tudo de uma vez (ex.: no crepúsculo). */
+  readonly material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
 
   constructor(opts: DistantBackdropOptions) {
     const haze = new THREE.Color(opts.haze);
     const sun = opts.sunDir.clone().normalize();
-    const material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
+    const material = this.material;
 
     this.object.add(
       new THREE.Mesh(farGround({ inner: 110, outer: 360, y: 13, color: '#56764c', haze }), material),

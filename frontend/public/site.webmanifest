@@ -1,0 +1,16 @@
+{
+  "name": "Minasoko — 水底",
+  "short_name": "Minasoko",
+  "description": "Aventura de ação furtiva num Japão feudal que a água engoliu.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d0a10",
+  "theme_color": "#1A1420",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

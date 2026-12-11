@@ -1,0 +1,11 @@
+/* Tela de início: o véu que escurece a cena na troca de plano e a legenda do lugar no passeio. */
+.title-veil { position: absolute; inset: 0; background: rgb(13 10 16); opacity: 0; pointer-events: none; }
+.title-caption {
+  position: absolute; right: clamp(24px, 6vw, 96px); bottom: clamp(24px, 8vh, 80px);
+  padding: 4px 28px 10px 8px; font: 400 clamp(20px, 2.4vw, 32px) / 1.2 "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  letter-spacing: 0.08em; color: var(--paper); text-shadow: 0 2px 12px rgb(13 10 16 / 0.9);
+  background: var(--stroke-light-img) left bottom / 100% 7px no-repeat;
+  opacity: 0; transition: opacity 0.8s; pointer-events: none;
+}
+.title-caption.visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .title-caption { transition: none; } }

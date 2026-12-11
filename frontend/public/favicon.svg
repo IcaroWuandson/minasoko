@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Selo (hanko) do Minasoko: o kanji 水 (água) em papel sobre vermelhão -->
+  <rect x="3" y="3" width="58" height="58" rx="11" fill="#C8452D"/>
+  <rect x="7.5" y="7.5" width="49" height="49" rx="7" fill="none" stroke="#E8D9B5" stroke-opacity="0.35" stroke-width="1.5"/>
+  <g fill="none" stroke="#E8D9B5" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 12V47c0 4.5-3.5 4.5-8 1.5"/>
+    <path d="M12 25h12.5L12.5 43"/>
+    <path d="M50 18 39.5 28.5 52 45"/>
+  </g>
+</svg>

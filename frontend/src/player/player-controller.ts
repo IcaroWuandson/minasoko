@@ -636,6 +636,14 @@ export class PlayerController {
     return this.currPos;
   }
 
+  /** Vira a Nagi de uma vez para `yaw` (rad), sem girar até lá. */
+  face(yaw: number): void {
+    this.facing = yaw;
+    this.prevFacing = yaw;
+    this.visualFacing = yaw;
+    this.object.rotation.y = yaw;
+  }
+
   teleport(p: THREE.Vector3): void {
     if (this.crouching) this.setCrouch(false);
     this.state = 'move';

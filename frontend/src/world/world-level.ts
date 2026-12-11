@@ -11,9 +11,10 @@ import type { Level } from './level';
 import { Terrain } from './terrain';
 import { createTerrainMesh, loadTerrainTextures, type TerrainTextures } from './terrain-mesh';
 import { LAKE, SEA_LEVEL, WORLD_SIZE, lakeDistance, siteHeight, terrainHeight } from './terrain-shape';
-import { SITES, VILLAGE_CENTER, fromSite } from './village-layout';
+import { CAMP, SITES, VILLAGE_CENTER, fromSite } from './village-layout';
 import { loadBuilding, placeBuilding, type BuildingModel } from './buildings';
 import { DistantBackdrop } from '../render/distant-backdrop';
+import { palette } from '../data/palette';
 
 /** Células por lado do terreno (2 m cada). */
 const CELLS = 128;
@@ -22,6 +23,55 @@ const FOG_COLOR = '#b7c6cf';
 const SKY_REFLECTION = '#8eaecb';
 /** De onde vem a luz: sol de fim de tarde, a sudoeste. */
 const SUN_DIR = new THREE.Vector3(-0.6, 0.58, 0.5).normalize();
+
+/** A luz do mundo numa hora do dia. Céu, névoa, água, sol e pano de fundo mudam juntos. */
+interface Mood {
+  fog: string;
+  zenith: string;
+  cloud: string;
+  sunDisc: string;
+  reflection: string;
+  sunDir: THREE.Vector3;
+  sunColor: string;
+  sunIntensity: number;
+  ambientSky: string;
+  ambientGround: string;
+  ambientIntensity: number;
+  /** Tinge o pano de fundo, que já vem pintado com a névoa do dia. */
+  backdrop: string;
+  cloudiness: number;
+}
+const DAY: Mood = {
+  fog: FOG_COLOR,
+  zenith: '#4f7fb8',
+  cloud: '#f1ece2',
+  sunDisc: '#ffe2ae',
+  reflection: SKY_REFLECTION,
+  sunDir: SUN_DIR,
+  sunColor: '#ffe6c0',
+  sunIntensity: 2.2,
+  ambientSky: '#c3d3e8',
+  ambientGround: '#7a735c',
+  ambientIntensity: 1.45,
+  backdrop: '#ffffff',
+  cloudiness: 0.45,
+};
+/** Crepúsculo: o sol baixo a oeste, o horizonte cor de caqui e o alto do céu já índigo. */
+const DUSK: Mood = {
+  fog: '#c98f72',
+  zenith: palette.nightSky,
+  cloud: '#e9a98c',
+  sunDisc: '#ffb070',
+  reflection: '#b58a86',
+  sunDir: new THREE.Vector3(-0.9, 0.2, 0.38).normalize(),
+  sunColor: '#ff9d5c',
+  sunIntensity: 1.5,
+  ambientSky: '#77709f',
+  ambientGround: '#4b3f3a',
+  ambientIntensity: 0.85,
+  backdrop: '#d9a08c',
+  cloudiness: 0.55,
+};
 
 /** Chão do recorte de mundo: grade, colisão e onde cada água chega. Não desenha nada. */
 export interface WorldGround {
@@ -56,6 +106,7 @@ export function buildWorldGround(physics: Physics): WorldGround {
 export function worldClearings(spawn: THREE.Vector3): { x: number; z: number; radius: number }[] {
   return [
     { x: spawn.x, z: spawn.z, radius: 7 },
+    { x: CAMP.fire.x, z: CAMP.fire.z, radius: CAMP.clearing },
     ...SITES.map((s) => ({ x: s.x, z: s.z, radius: Math.hypot(s.halfX, s.halfZ) + 2.5 })),
   ];
 }
@@ -89,6 +140,8 @@ export function worldWaterDepth(terrain: Terrain, x: number, y: number, z: numbe
   return 0;
 }
 
+const scratchColor = new THREE.Color();
+
 /**
  * Recorte de mundo no estilo retrô realista: vale fechado por colinas verdes, lago numa bacia,
  * vila entre o lago e a praia, santuário e pagode no morro a leste, mar ao sul e, bem longe, um
@@ -106,6 +159,9 @@ export class WorldLevel implements Level {
   private readonly sun: THREE.DirectionalLight;
   private readonly ambient: THREE.HemisphereLight;
   private readonly fog: THREE.Fog;
+  private readonly backdrop: DistantBackdrop;
+  private readonly sunDir = SUN_DIR.clone();
+  private duskAmount = 0;
   private readonly focus = new THREE.Vector3();
   private readonly forward = new THREE.Vector3();
 
@@ -125,7 +181,7 @@ export class WorldLevel implements Level {
     return new WorldLevel(physics, scene, textures, pine, models.filter((m): m is BuildingModel => m !== null));
   }
 
-  constructor(physics: Physics, scene: THREE.Scene, textures: TerrainTextures, pine: GLTF, buildings: BuildingModel[] = []) {
+  constructor(physics: Physics, private readonly scene: THREE.Scene, textures: TerrainTextures, pine: GLTF, buildings: BuildingModel[] = []) {
     const ground = buildWorldGround(physics);
     this.terrain = ground.terrain;
     this.spawn = ground.spawn;
@@ -188,7 +244,8 @@ export class WorldLevel implements Level {
       }
     }
 
-    this.root.add(new DistantBackdrop({ haze: FOG_COLOR, sunDir: SUN_DIR }).object);
+    this.backdrop = new DistantBackdrop({ haze: FOG_COLOR, sunDir: SUN_DIR });
+    this.root.add(this.backdrop.object);
 
     this.sky = new RetroSky({
       zenith: '#4f7fb8',
@@ -232,6 +289,40 @@ export class WorldLevel implements Level {
     return worldWaterDepth(this.terrain, x, y, z);
   }
 
+  /** Quanto do crepúsculo já entrou: 0 = a luz de dia do jogo, 1 = crepúsculo (tela de início). */
+  get dusk(): number {
+    return this.duskAmount;
+  }
+
+  /** Leva a luz do mundo do dia (0) ao crepúsculo (1). Pode ser chamado todo frame. */
+  setDusk(amount: number): void {
+    const t = THREE.MathUtils.clamp(amount, 0, 1);
+    if (t === this.duskAmount) return;
+    this.duskAmount = t;
+    const mix = (target: THREE.Color, key: 'fog' | 'zenith' | 'cloud' | 'sunDisc' | 'reflection' | 'sunColor' | 'ambientSky' | 'ambientGround' | 'backdrop'): void => {
+      target.set(DAY[key]).lerp(scratchColor.set(DUSK[key]), t);
+    };
+    const num = (key: 'sunIntensity' | 'ambientIntensity' | 'cloudiness'): number => THREE.MathUtils.lerp(DAY[key], DUSK[key], t);
+    mix(this.fog.color, 'fog');
+    if (this.scene.background instanceof THREE.Color) this.scene.background.copy(this.fog.color);
+    const sky = this.sky.uniforms;
+    sky.uHorizon.value.copy(this.fog.color);
+    mix(sky.uZenith.value, 'zenith');
+    mix(sky.uCloud.value, 'cloud');
+    mix(sky.uSun.value, 'sunDisc');
+    sky.uCloudiness.value = num('cloudiness');
+    this.sunDir.copy(DAY.sunDir).lerp(DUSK.sunDir, t).normalize();
+    sky.uSunDir.value.copy(this.sunDir);
+    mix(this.sea.uniforms.uSky.value, 'reflection');
+    mix(this.lake.uniforms.uSky.value, 'reflection');
+    mix(this.sun.color, 'sunColor');
+    this.sun.intensity = num('sunIntensity');
+    mix(this.ambient.color, 'ambientSky');
+    mix(this.ambient.groundColor, 'ambientGround');
+    this.ambient.intensity = num('ambientIntensity');
+    mix(this.backdrop.material.color, 'backdrop');
+  }
+
   addDebug(gui: GUI): void {
     const f = gui.addFolder('Mundo');
     f.add(this.sun, 'intensity', 0, 5).name('Sol');
@@ -249,6 +340,6 @@ export class WorldLevel implements Level {
     const z = Math.round(focus.z);
     const y = this.terrain.heightAt(x, z);
     this.sun.target.position.set(x, y, z);
-    this.sun.position.set(x, y, z).addScaledVector(SUN_DIR, 110);
+    this.sun.position.set(x, y, z).addScaledVector(this.sunDir, 110);
   }
 }

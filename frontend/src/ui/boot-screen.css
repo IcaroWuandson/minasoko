@@ -1,0 +1,25 @@
+/* Abertura: tela de tinta escura com o selo, o nome do jogo e uma pincelada de progresso. */
+.boot {
+  --font-brush: "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Songti SC", Georgia, serif;
+  position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 18px;
+  pointer-events: auto; font-family: var(--font-brush); color: var(--paper);
+  background: rgb(13 10 16);
+  transition: opacity 0.8s;
+}
+.boot.leaving { opacity: 0; pointer-events: none; }
+
+.boot .boot-seal { width: 84px; height: 84px; font-size: 30px; writing-mode: vertical-rl; letter-spacing: 0.05em; transform: rotate(3deg); }
+.boot-title { margin: 0; font-size: clamp(44px, 7vw, 84px); font-weight: 400; letter-spacing: 0.1em; text-shadow: 0 2px 14px rgb(0 0 0 / 0.7); }
+
+/* A pincelada inteira fica apagada ao fundo; a parte já carregada acende por cima */
+.boot-track { position: relative; width: min(420px, 70vw); height: 22px; }
+.boot-track::before { content: ""; position: absolute; inset: 0; background: var(--stroke-light-img) center / 100% 100% no-repeat; opacity: 0.2; }
+.boot-stroke {
+  position: absolute; inset: 0; background: var(--stroke-light-img) center / 100% 100% no-repeat;
+  clip-path: inset(0 calc(100% - var(--done, 0%)) 0 0); transition: clip-path 0.35s ease-out;
+}
+.boot-status { margin: 0; font-size: 18px; letter-spacing: 0.08em; opacity: 0.75; }
+
+@media (prefers-reduced-motion: reduce) {
+  .boot, .boot-stroke { transition: none; }
+}
