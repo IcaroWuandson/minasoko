@@ -1,6 +1,6 @@
 """
-Texturas das construções: oito texturas pequenas que se repetem sem emenda (madeira, reboco, palha,
-telha, laca, pedra) e um atlas de painéis (shoji, porta, treliça, porta de santuário). Todas as
+Texturas das construções: onze texturas pequenas que se repetem sem emenda (madeira, reboco, palha,
+telha, laca, pedra, bronze, bambu, pedra lavrada) e um atlas de painéis (shoji, porta, treliça, porta de santuário). Todas as
 construções usam estas mesmas texturas; os .glb levam só o nome do material.
 
 Convenção: nas texturas que se repetem, v é "para cima" na parede e "subindo o telhado"; as tábuas e
@@ -149,6 +149,40 @@ def stone(U, V):
     return col + grain(U.shape, 8, 0.05)
 
 
+def bronze(U, V):
+    """Bronze escuro de sino e ferragem, com manchas de pátina esverdeada."""
+    col = mix(srgb('#3f3222'), srgb('#6e5a34'), smoothstep(-0.6, 0.6, tile(U, V, 4, 4, 3, seed=91)))
+    patina = smoothstep(0.15, 0.6, tile(U, V, 3, 5, 3, seed=93))
+    col = mix(col, srgb('#4c7767'), patina * 0.55)
+    col = mix(col, srgb('#2a2218'), smoothstep(0.3, 0.7, tile(U, V, 9, 9, 2, seed=95)) * 0.35)  # fuligem
+    return col + grain(U.shape, 9, 0.04)
+
+
+def bamboo(U, V):
+    """Varas de bambu secas lado a lado (16 por repetição, 12,5 cm cada), com os nós desencontrados."""
+    count = 16
+    tone = per_cell(U, count, 11)
+    col = mix(srgb('#8f8450'), srgb('#b7a868'), tone)
+    col = mix(col, srgb('#7c8a52'), per_cell(U, count, 12)[..., None] * 0.35)  # umas mais verdes
+    across = (U * count) % 1.0
+    round_ = 1 - (2 * across - 1) ** 2      # 1 no meio da vara, 0 na borda
+    col = col * (0.45 + 0.55 * round_[..., None] ** 0.6)
+    knots = 3                                # nós por repetição, em altura diferente em cada vara
+    phase = per_cell(U, count, 13)
+    d = np.abs(((V + phase) * knots) % 1.0 - 0.5)
+    col = mix(col, srgb('#3d3622'), (1 - smoothstep(0.0, 0.035, d)) * 0.8)
+    col = mix(col, srgb('#6a6038'), smoothstep(0.2, 0.7, tile(U, V, 6, 3, 3, seed=97)) * 0.3)
+    return col + grain(U.shape, 10, 0.04)
+
+
+def granite(U, V):
+    """Pedra lavrada, sem juntas: lanternas, bases e bocas de poço."""
+    col = mix(srgb('#6f6c64'), srgb('#959186'), smoothstep(-0.6, 0.6, tile(U, V, 5, 5, 4, seed=101)))
+    col = mix(col, srgb('#55524b'), smoothstep(0.35, 0.7, tile(U, V, 14, 14, 2, seed=103)) * 0.5)  # pintas
+    col = mix(col, srgb('#66705a'), smoothstep(0.3, 0.75, tile(U, V, 3, 4, 3, seed=105)) * 0.4)    # musgo
+    return col + grain(U.shape, 11, 0.07)
+
+
 # ---------- painéis (não se repetem) ----------
 def frame(U, V, col, width, colour):
     edge = np.minimum(np.minimum(U, 1 - U), np.minimum(V, 1 - V))
@@ -215,7 +249,8 @@ def save(px, name, path):
 def main():
     U, V = grid()
     tiling = {S.WOOD: wood, S.DARK: wood_dark, S.PLASTER: plaster, S.EARTH: earth,
-              S.THATCH: thatch, S.KAWARA: kawara, S.LACQUER: lacquer, S.STONE: stone}
+              S.THATCH: thatch, S.KAWARA: kawara, S.LACQUER: lacquer, S.STONE: stone,
+              S.BRONZE: bronze, S.BAMBOO: bamboo, S.GRANITE: granite}
     sheet = []
     for name, fn in tiling.items():
         px = fn(U, V)
@@ -234,18 +269,18 @@ def main():
     save(atlas, S.PANELS, os.path.join(OUT, f'{S.PANELS}.png'))
     sheet.append(atlas)
 
-    # Prévia: 3 x 3, cada textura repetida 2 x 2 (o atlas inteiro no último quadro)
-    gap = 6
+    # Prévia: 4 colunas, cada textura repetida 2 x 2 (o atlas inteiro no último quadro)
+    gap, cols = 6, 4
     rows = []
-    for r in range(3):
+    for r in range(len(sheet) // cols):
         cells = []
-        for c in range(3):
-            cells.append(sheet[r * 3 + c])
-            if c < 2:
+        for c in range(cols):
+            cells.append(sheet[r * cols + c])
+            if c < cols - 1:
                 cells.append(np.full((TEX * 2, gap, 3), 0.1))
-        rows.append(np.concatenate(cells, axis=1))
-        if r < 2:
+        if rows:
             rows.append(np.full((gap, rows[0].shape[1], 3), 0.1))
+        rows.append(np.concatenate(cells, axis=1))
     save(np.concatenate(rows[::-1], axis=0), 'architecture-preview', PREVIEW)
     size = sum(os.path.getsize(os.path.join(OUT, f'{n}.png')) for n in S.MATERIALS)
     print(f'ARCHITECTURE_TEXTURES_OK texturas={len(S.MATERIALS)} total={size // 1024} KB')

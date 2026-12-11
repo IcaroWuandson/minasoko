@@ -34,8 +34,11 @@ THATCH = 'arch-thatch'        # palha
 KAWARA = 'arch-kawara'        # telha cinza
 LACQUER = 'arch-lacquer'      # laca vermelha (santuários)
 STONE = 'arch-stone'          # pedra
+BRONZE = 'arch-bronze'        # bronze escuro com pátina (sino, ferragens, bigorna)
+BAMBOO = 'arch-bamboo'        # varas de bambu lado a lado, na vertical (cercas)
+GRANITE = 'arch-granite'      # pedra lavrada sem juntas (lanternas, bases, boca de poço)
 PANELS = 'arch-panels'        # atlas de painéis que não se repetem
-MATERIALS = [WOOD, DARK, PLASTER, EARTH, THATCH, KAWARA, LACQUER, STONE, PANELS]
+MATERIALS = [WOOD, DARK, PLASTER, EARTH, THATCH, KAWARA, LACQUER, STONE, BRONZE, BAMBOO, GRANITE, PANELS]
 
 # Retângulos (u0, v0, u1, v1) dentro de arch-panels
 PANEL = {

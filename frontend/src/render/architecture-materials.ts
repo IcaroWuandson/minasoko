@@ -15,6 +15,9 @@ export const ARCHITECTURE_MATERIALS = [
   'arch-kawara',
   'arch-lacquer',
   'arch-stone',
+  'arch-bronze',
+  'arch-bamboo',
+  'arch-granite',
   'arch-panels',
 ] as const;
 
