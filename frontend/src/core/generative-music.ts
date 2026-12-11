@@ -273,9 +273,10 @@ export class GenerativeMusic {
     const band = ctx.createBiquadFilter();
     band.type = 'bandpass';
     band.frequency.value = freq * 2;
-    band.Q.value = 2.5;
+    band.Q.value = 9;
+    // Só um fio de sopro: mais que isso vira chiado por cima da nota
     const airGain = ctx.createGain();
-    airGain.gain.value = 0.5;
+    airGain.gain.value = 0.05;
     air.connect(band).connect(airGain).connect(gain);
 
     for (const node of [osc, vibrato, air]) {

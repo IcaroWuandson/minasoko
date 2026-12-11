@@ -32,14 +32,14 @@ export class GameSounds {
         return this.thump(t, 95 * vary * foot, 55, 0.06, 0.16 * s);
       }
       case 'stepWater':
-        this.burst(t, 0.2, { type: 'bandpass', from: 1500 * vary, to: 520, q: 0.9, volume: 0.42 * s, attack: 0.015 });
+        this.burst(t, 0.2, { type: 'bandpass', from: 1100 * vary, to: 420, q: 0.9, volume: 0.32 * s, attack: 0.015 });
         return this.thump(t, 120, 60, 0.07, 0.07 * s);
       case 'jump':
-        this.burst(t, 0.17, { type: 'bandpass', from: 480, to: 1500 * vary, q: 1.1, volume: 0.28 * s, attack: 0.03 });
+        this.burst(t, 0.17, { type: 'bandpass', from: 300, to: 800 * vary, q: 1.1, volume: 0.2 * s, attack: 0.03 });
         return this.thump(t, 130, 70, 0.06, 0.1 * s);
       case 'flip':
-        this.burst(t, 0.16, { type: 'bandpass', from: 700, to: 2300 * vary, q: 1.4, volume: 0.5 * s, attack: 0.04 });
-        return this.burst(t + 0.14, 0.2, { type: 'bandpass', from: 2300, to: 800, q: 1.4, volume: 0.4 * s, attack: 0.03 });
+        this.burst(t, 0.16, { type: 'bandpass', from: 400, to: 1100 * vary, q: 1.4, volume: 0.3 * s, attack: 0.04 });
+        return this.burst(t + 0.14, 0.2, { type: 'bandpass', from: 1100, to: 450, q: 1.4, volume: 0.24 * s, attack: 0.03 });
       case 'land':
         this.thump(t, 125 * vary, 48, 0.13, 0.08 + 0.2 * s);
         return this.burst(t, 0.1, { type: 'lowpass', from: 800, to: 300, volume: 0.08 + 0.16 * s });
@@ -50,19 +50,19 @@ export class GameSounds {
       case 'attack': {
         // Lâmina cortando o ar: assobio agudo e estreito; o terceiro golpe é mais longo e mais alto
         const last = e.variant >= 2;
-        const top = [4300, 5200, 6400][Math.min(2, e.variant)] * vary;
-        return this.burst(t + 0.03, last ? 0.24 : 0.15, { type: 'bandpass', from: 1500, to: top, q: 3.2, volume: 0.75 * s, attack: 0.05 });
+        const top = [2200, 2600, 3200][Math.min(2, e.variant)] * vary;
+        return this.burst(t + 0.03, last ? 0.24 : 0.15, { type: 'bandpass', from: 900, to: top, q: 3.2, volume: 0.4 * s, attack: 0.05 });
       }
       case 'hit':
         this.thump(t, 210 * vary, 75, 0.09, 0.32 * s);
-        return this.burst(t, 0.06, { type: 'bandpass', from: 2800, to: 1400, q: 1, volume: 0.2 * s });
+        return this.burst(t, 0.06, { type: 'bandpass', from: 1800, to: 900, q: 1, volume: 0.14 * s });
       case 'grab':
         this.thump(t, 150 * vary, 70, 0.08, 0.2 * s);
         return this.burst(t, 0.05, { type: 'lowpass', from: 1400, to: 500, volume: 0.12 * s });
       case 'climb':
-        return this.burst(t, 0.34, { type: 'bandpass', from: 420, to: 1100 * vary, q: 0.7, volume: 0.4 * s, attack: 0.1 });
+        return this.burst(t, 0.34, { type: 'bandpass', from: 300, to: 700 * vary, q: 0.7, volume: 0.25 * s, attack: 0.1 });
       case 'splash':
-        this.burst(t, 0.42, { type: 'bandpass', from: 1900 * vary, to: 380, q: 0.7, volume: 0.42 * s, attack: 0.02 });
+        this.burst(t, 0.42, { type: 'bandpass', from: 1300 * vary, to: 320, q: 0.7, volume: 0.34 * s, attack: 0.02 });
         return this.thump(t, 110, 50, 0.12, 0.12 * s);
     }
   }
@@ -78,19 +78,23 @@ export class GameSounds {
       source.buffer = this.noiseBuffer();
       source.loop = true;
       const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 420;
-      filter.Q.value = 0.6;
+      // Dois passa-baixas em série: sobra só o sopro grave, sem o chiado dos agudos
+      filter.type = 'lowpass';
+      filter.frequency.value = 260;
+      filter.Q.value = 0.5;
+      const dark = this.ctx.createBiquadFilter();
+      dark.type = 'lowpass';
+      dark.frequency.value = 480;
       const gain = this.ctx.createGain(); // rajadas
       gain.gain.value = 0.5;
       const level = this.ctx.createGain(); // liga e desliga
       level.gain.setValueAtTime(0.0001, t);
-      source.connect(filter).connect(gain).connect(level).connect(this.output);
+      source.connect(filter).connect(dark).connect(gain).connect(level).connect(this.output);
       source.start(t);
       this.wind = { source, filter, gain, level };
     }
     if (!this.wind) return;
-    const target = on ? 0.14 + 0.18 * strength : 0.0001;
+    const target = on ? 0.1 + 0.1 * strength : 0.0001;
     this.wind.level.gain.cancelScheduledValues(t);
     this.wind.level.gain.setTargetAtTime(target, t, on ? 0.8 : 0.25);
   }
@@ -101,7 +105,7 @@ export class GameSounds {
     this.windTime += frameDt;
     const gust = this.noise.fbm2(this.windTime * 0.13, 3.7, 3); // -1 a 1, lento
     const t = this.ctx.currentTime;
-    this.wind.filter.frequency.setTargetAtTime(420 + gust * 260, t, 0.3);
+    this.wind.filter.frequency.setTargetAtTime(260 + gust * 110, t, 0.3);
     this.wind.gain.gain.setTargetAtTime(0.5 + gust * 0.45, t, 0.3);
   }
 
