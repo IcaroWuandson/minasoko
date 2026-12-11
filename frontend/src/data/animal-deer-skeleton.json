@@ -1,0 +1,141 @@
+{
+  "generatedBy": "tools/blender/build-animal-deer.py",
+  "measures": {
+    "length": 1.42,
+    "shoulder": 0.93,
+    "height": 1.33,
+    "width": 0.36,
+    "foreUpper": 0.42,
+    "foreLower": 0.31,
+    "hindUpper": 0.4,
+    "hindLower": 0.35
+  },
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hips",
+      "parent": "root",
+      "position": [
+        0.0,
+        0.75,
+        -0.33
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "hips",
+      "position": [
+        0.0,
+        -0.02,
+        0.68
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "position": [
+        0.0,
+        0.1,
+        0.04
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.425,
+        0.21
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "hips",
+      "position": [
+        0.0,
+        0.1,
+        -0.17
+      ]
+    },
+    {
+      "name": "foreleg_L",
+      "parent": "chest",
+      "position": [
+        0.1,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "forefoot_L",
+      "parent": "foreleg_L",
+      "position": [
+        0.0,
+        -0.42,
+        0.015
+      ]
+    },
+    {
+      "name": "foreleg_R",
+      "parent": "chest",
+      "position": [
+        -0.1,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "forefoot_R",
+      "parent": "foreleg_R",
+      "position": [
+        0.0,
+        -0.42,
+        0.015
+      ]
+    },
+    {
+      "name": "hindleg_L",
+      "parent": "hips",
+      "position": [
+        0.105,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hindfoot_L",
+      "parent": "hindleg_L",
+      "position": [
+        0.005,
+        -0.4,
+        -0.09
+      ]
+    },
+    {
+      "name": "hindleg_R",
+      "parent": "hips",
+      "position": [
+        -0.105,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hindfoot_R",
+      "parent": "hindleg_R",
+      "position": [
+        -0.005,
+        -0.4,
+        -0.09
+      ]
+    }
+  ]
+}
