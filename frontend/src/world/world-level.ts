@@ -13,7 +13,7 @@ import { MINASOKO } from './maps/minasoko';
 import { Terrain } from './terrain';
 import { createTerrainMesh, loadTerrainTextures, type TerrainTextures } from './terrain-mesh';
 import { yardOf } from './site-leveling';
-import { fromSite } from './village-layout';
+import { fromSite, type Site, type SitePiece } from './village-layout';
 import { loadBuilding, placeBuilding, type BuildingModel } from './buildings';
 import { DistantBackdrop } from '../render/distant-backdrop';
 
@@ -41,6 +41,19 @@ export function buildWorldGround(physics: Physics, def: MapDefinition = MINASOKO
   });
   addTreeColliders(physics, trees);
   return { terrain, spawn, trees, waterMasks };
+}
+
+/**
+ * Altura da base de uma peça que fica fora do chão nivelado (`ground`): o relevo natural no ponto
+ * de apoio dela. `null` para as peças comuns, que ficam na altura do terreno.
+ */
+export function pieceHeight(terrain: Terrain, site: Site, p: SitePiece): number | null {
+  if (!p.ground) return null;
+  const c = Math.cos(p.dyaw ?? 0);
+  const s = Math.sin(p.dyaw ?? 0);
+  const [gx, gz] = p.ground;
+  const at = fromSite(site, (p.dx ?? 0) + gx * c + gz * s, (p.dz ?? 0) - gx * s + gz * c);
+  return terrain.heightAt(at.x, at.z);
 }
 
 /** Onde não nasce árvore: em volta do spawn e no chão nivelado das construções (com folga). */
@@ -188,7 +201,7 @@ export class WorldLevel implements Level {
         const piece = buildings.find((b) => b.name === p.model)?.pieces.get(p.piece);
         if (!piece) continue;
         const at = fromSite(site, p.dx ?? 0, p.dz ?? 0);
-        this.root.add(placeBuilding(piece, physics, new THREE.Vector3(at.x, y, at.z), site.yaw + (p.dyaw ?? 0)));
+        this.root.add(placeBuilding(piece, physics, new THREE.Vector3(at.x, pieceHeight(this.terrain, site, p) ?? y, at.z), site.yaw + (p.dyaw ?? 0)));
       }
     }
     this.colliders = physics.collidersSince(mark);

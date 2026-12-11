@@ -90,6 +90,7 @@ describe('terrenos da vila (world/village-layout.ts)', () => {
         if (!glbExists(modelPath(p.model))) continue; // construção ainda não gerada
         const glb = readGlb(modelPath(p.model));
         expect(nodeNames(glb), `${site.name}: ${p.model} tem a peça ${p.piece}`).toContain(p.piece);
+        if (p.ground) continue; // fica fora do chão nivelado de propósito (barco na areia, píer)
         // Mede a colisão inteira (beiral incluído); 0,9 m de folga porque o beiral pode passar do chão nivelado
         const box = bounds(glb, `${p.piece}_col`);
         const c = Math.abs(Math.cos(p.dyaw ?? 0));
