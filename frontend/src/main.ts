@@ -7,6 +7,7 @@ import { Audio } from './core/audio';
 import { Debug } from './core/debug';
 import { GameState } from './core/game-state';
 import { GameSounds } from './core/game-sounds';
+import { GAME_SCORE, GenerativeMusic, MENU_SCORE } from './core/generative-music';
 import { SettingsStore, browserStorage, createDefaults, type Settings } from './core/settings';
 import { PlayerController } from './player/player-controller';
 import { CameraRig } from './player/camera-rig';
@@ -21,7 +22,6 @@ import { DeepWaterGuard } from './player/deep-water-guard';
 import { PlayerSoundTracker } from './player/player-sound-events';
 import { Hud } from './ui/hud';
 import { GameMenu } from './ui/game-menu';
-import { MenuMusic } from './ui/menu-music';
 import { MenuSounds } from './ui/menu-sounds';
 import { applyTheme } from './ui/theme';
 import { buildMapData, type MapData } from './world/map-data';
@@ -79,6 +79,7 @@ async function main(): Promise<void> {
   const waterGuard = new DeepWaterGuard(level, player);
   const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
   const soundTracker = new PlayerSoundTracker();
+  const music = new GenerativeMusic(audio.context, audio.channelInput('music'), GAME_SCORE);
 
   // Configurações do jogador: valem agora e a cada mudança no menu
   const fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
@@ -148,7 +149,7 @@ async function main(): Promise<void> {
       player: () => ({ x: player.object.position.x, z: player.object.position.z, facing: player.visualFacing }),
     },
     new MenuSounds(audio.context, audio.channelInput('sfx')),
-    new MenuMusic(audio.context, audio.channelInput('music')),
+    new GenerativeMusic(audio.context, audio.channelInput('music'), MENU_SCORE),
   );
   let openMap = false; // a tecla do mapa pausa já abrindo o mapa
   const enterMode = (): void => {
@@ -157,6 +158,9 @@ async function main(): Promise<void> {
     hud.setVisible(playing);
     // O vento de fundo só sopra durante o jogo
     sounds.setWind(playing);
+    // Música do jogo: entra ao jogar e dá lugar à do menu na pausa e no título
+    if (playing) music.start();
+    else music.stop();
     // O painel de debug ficaria por cima do rolo do menu
     debug.setSuppressed(!playing);
     if (playing) {
@@ -285,6 +289,7 @@ async function main(): Promise<void> {
         cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
         level.update(frameDt, time, camera);
         sounds.update(frameDt);
+        music.update();
       }
       physics.updateDebug();
       renderer.render(scene, camera);
@@ -311,7 +316,7 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds, music } });
 }
 
 main().catch((err) => {

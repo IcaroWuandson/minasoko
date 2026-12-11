@@ -128,7 +128,7 @@ export class SettingsScreen implements MenuScreen {
   private build(): void {
     this.rows = this.rowsFor(this.tab);
     this.body.replaceChildren(...this.rows.map((r) => r.el));
-    const note = this.tab === 'audio' ? t.audioNote : this.tab === 'bindings' ? t.bindingsNote : '';
+    const note = this.tab === 'bindings' ? t.bindingsNote : '';
     if (note) this.body.prepend(el('p', 'settings-note', note));
     this.focus.resize(this.rows.length + 1);
     this.rows.forEach((row, i) => row.el.addEventListener('pointermove', () => this.setFocus(i + 1)));

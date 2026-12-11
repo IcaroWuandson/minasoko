@@ -45,10 +45,10 @@ export class MenuSounds {
       case 'deny':
         return this.pluck(t, D4 / 2, 0.22, 0.22, 'sine');
       case 'open':
-        this.paper(t, 0.42, 700, 2600, 0.11);
+        this.paper(t, 0.42, 500, 1500, 0.07);
         return this.wood(t + 0.36, 640, 0.2);
       case 'close':
-        this.paper(t, 0.26, 2400, 600, 0.09);
+        this.paper(t, 0.26, 1400, 450, 0.06);
         return this.wood(t + 0.2, 520, 0.16);
     }
   }
