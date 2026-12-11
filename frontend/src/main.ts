@@ -7,7 +7,7 @@ import { Audio } from './core/audio';
 import { Debug } from './core/debug';
 import { GameState } from './core/game-state';
 import { GameSounds } from './core/game-sounds';
-import { GAME_SCORE, GenerativeMusic, MENU_SCORE } from './core/generative-music';
+import { GAME_SCORE, GenerativeMusic, MENU_SCORE, STORY_SCORE } from './core/generative-music';
 import { SettingsStore, browserStorage, createDefaults, type Settings } from './core/settings';
 import { PlayerController } from './player/player-controller';
 import { CameraRig } from './player/camera-rig';
@@ -31,6 +31,8 @@ import { buildMapData, type MapData } from './world/map-data';
 import { GateWatch, gateArrival, gateSiteOf } from './world/gates';
 import { HOME_MAP, MAPS, getMap, type Gate } from './world/maps';
 import { Veil, wait } from './ui/veil';
+import { INTRO } from './story/intro-script';
+import { ScrollCutscene } from './story/scroll-cutscene';
 import { groveAt, trailAt } from './world/ground-cover';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
 
@@ -174,14 +176,19 @@ async function main(): Promise<void> {
   const hud = new Hud(uiRoot);
   // O mapa é amostrado do terreno na primeira vez que o jogador abre; só o mundo aberto tem
   let mapData: MapData | null = null;
+  const menuSounds = new MenuSounds(audio.context, audio.channelInput('sfx'));
   const menu = new GameMenu(
     uiRoot,
     {
-      // Do acampamento, o jogo só começa quando a Nagi termina de levantar e a câmera chega
+      // Do acampamento: primeiro a abertura em pergaminho; depois a Nagi se levanta, a câmera
+      // chega e só então o jogo começa
       play: () => {
         if (!title?.showing) return void game.set('playing');
-        menu.hide();
-        title.begin(() => game.set('playing'));
+        if (!game.set('story')) return;
+        void intro.play().then(() => {
+          if (title?.showing) title.begin(() => game.set('playing'));
+          else game.set('playing');
+        });
       },
       resume: () => game.set('playing'),
       toTitle: () => void toTitle(),
@@ -204,9 +211,12 @@ async function main(): Promise<void> {
       },
       player: () => ({ x: player.object.position.x, z: player.object.position.z, facing: player.visualFacing }),
     },
-    new MenuSounds(audio.context, audio.channelInput('sfx')),
+    menuSounds,
     new GenerativeMusic(audio.context, audio.channelInput('music'), MENU_SCORE),
   );
+  // Abertura: o pergaminho que conta a história, com a música dela
+  const intro = new ScrollCutscene(uiRoot, { panels: INTRO, text: text.story, reducedMotion, sounds: menuSounds });
+  const storyMusic = new GenerativeMusic(audio.context, audio.channelInput('music'), STORY_SCORE);
   let openMap = false; // a tecla do mapa pausa já abrindo o mapa
   const enterMode = (): void => {
     // Na viagem ninguém joga nem vê menu: o véu cobre tudo, e o mouse continua preso
@@ -216,6 +226,13 @@ async function main(): Promise<void> {
       debug.setSuppressed(true);
       return;
     }
+    // Na abertura o acampamento continua lá atrás (fogueira e vento), mas o menu sai e a música muda
+    if (game.mode === 'story') {
+      menu.hide();
+      storyMusic.start();
+      return;
+    }
+    storyMusic.stop();
     const playing = game.playing;
     input.setEnabled(playing);
     hud.setVisible(playing);
@@ -455,12 +472,14 @@ async function main(): Promise<void> {
         if (title) {
           title.fire.update(time);
           // Por cima da câmera do jogo: o plano do título, ou o caminho dele até ela
-          title.update(frameDt, time, menu.visible && !menu.atRoot);
+          // Com o menu numa tela de dentro, ou na abertura, a câmera não sai a passear
+          title.update(frameDt, time, (menu.visible && !menu.atRoot) || game.mode === 'story');
           menu.setTouring(title.touring);
         }
         level.update(frameDt, time, camera);
         sounds.update(frameDt);
         music.update();
+        storyMusic.update();
       }
       physics.updateDebug();
       renderer.render(scene, camera);

@@ -85,6 +85,25 @@ export const GAME_SCORE: Score = {
   echo: { time: 0.52, feedback: 0.4, wet: 0.46 },
 };
 
+/**
+ * Abertura: a escala "in" do menu, mais devagar ainda e quase só flauta, para a voz do narrador
+ * (o texto) ficar à frente.
+ */
+export const STORY_SCORE: Score = {
+  seed: 2707,
+  semitones: [0, 1, 5, 7, 8],
+  level: 0.8,
+  fadeIn: 3,
+  fadeOut: 1.6,
+  drones: [
+    [73.42, 0.06],
+    [110, 0.025],
+  ],
+  koto: { center: 5, range: 9, volume: 0.07, decay: 3.4, noteGap: [1.1, 0.9], phraseGap: [6, 6], phraseLength: -0.1 },
+  flute: { notes: [3, 5, 7, 8, 10], volume: 0.095, first: 1.5, gap: [7, 5], duration: [5, 2.5] },
+  echo: { time: 0.56, feedback: 0.42, wet: 0.5 },
+};
+
 export class GenerativeMusic {
   private readonly noise: Perlin;
   private readonly scale: number[];
