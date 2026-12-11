@@ -1,4 +1,5 @@
-import { SETTINGS_RANGE, type GrassDensity, type Settings, type SettingsSection, type SettingsStore, type ShadowQuality } from '../../core/settings';
+import { resolveGraphics } from '../../core/quality';
+import { QUALITY_MODES, SETTINGS_RANGE, type GrassDensity, type QualityMode, type Settings, type SettingsSection, type SettingsStore, type ShadowQuality } from '../../core/settings';
 import { BIND_ACTIONS, canBind, labelFor, rebind, type BindAction } from '../../data/bindings';
 import { FocusList, type NavCommand } from '../menu-nav';
 import { actionLabels, text } from '../strings';
@@ -128,7 +129,7 @@ export class SettingsScreen implements MenuScreen {
   private build(): void {
     this.rows = this.rowsFor(this.tab);
     this.body.replaceChildren(...this.rows.map((r) => r.el));
-    const note = this.tab === 'bindings' ? t.bindingsNote : '';
+    const note = this.tab === 'bindings' ? t.bindingsNote : this.tab === 'graphics' ? t.graphicsNote : '';
     if (note) this.body.prepend(el('p', 'settings-note', note));
     this.focus.resize(this.rows.length + 1);
     this.rows.forEach((row, i) => row.el.addEventListener('pointermove', () => this.setFocus(i + 1)));
@@ -159,22 +160,44 @@ export class SettingsScreen implements MenuScreen {
     switch (tab) {
       case 'graphics':
         return [
-          this.range('graphics', 'resolution', t.resolution, times),
+          this.choice<QualityMode>(
+            t.quality,
+            QUALITY_MODES,
+            // No automático, entre parênteses, o nível em que o jogo está agora
+            (v) => (v === 'auto' ? `${t.qualityOptions.auto} (${t.qualityOptions[this.store.value.graphics.autoLevel ?? 'high']})` : t.qualityOptions[v]),
+            (s) => s.graphics.quality,
+            (v) => this.store.update('graphics', { quality: v }),
+          ),
+          // As quatro opções mostram o que está valendo; mexer em uma passa para a personalizada
+          this.range('graphics', 'resolution', t.resolution, times, {
+            read: () => resolveGraphics(this.store.value.graphics).resolution,
+            write: (v) => this.customize({ resolution: v }),
+          }),
           this.choice<ShadowQuality>(
             t.shadows,
             ['off', 'low', 'high'],
             (v) => t.shadowOptions[v],
-            (s) => s.graphics.shadows,
-            (v) => this.store.update('graphics', { shadows: v }),
+            (s) => resolveGraphics(s.graphics).shadows,
+            (v) => this.customize({ shadows: v }),
           ),
           this.choice<GrassDensity>(
             t.grass,
             ['off', 'low', 'high'],
             (v) => t.grassOptions[v],
-            (s) => s.graphics.grass,
-            (v) => this.store.update('graphics', { grass: v }),
+            (s) => resolveGraphics(s.graphics).grass,
+            (v) => this.customize({ grass: v }),
           ),
-          this.range('graphics', 'viewDistance', t.viewDistance, percent),
+          this.range('graphics', 'viewDistance', t.viewDistance, percent, {
+            read: () => resolveGraphics(this.store.value.graphics).viewDistance,
+            write: (v) => this.customize({ viewDistance: v }),
+          }),
+          this.choice<boolean>(
+            t.showFps,
+            [false, true],
+            (v) => (v ? t.yes : t.no),
+            (s) => s.graphics.showFps,
+            (v) => this.store.update('graphics', { showFps: v }),
+          ),
           this.action(t.restore, () => this.store.reset('graphics')),
         ];
       case 'camera':
@@ -203,6 +226,14 @@ export class SettingsScreen implements MenuScreen {
     }
   }
 
+  /** Ajuste à mão de uma opção gráfica: parte do que estava valendo e passa para a personalizada. */
+  private customize(patch: Partial<Settings['graphics']>): void {
+    const g = this.store.value.graphics;
+    if (g.quality === 'custom') return this.store.update('graphics', patch);
+    const { resolution, shadows, grass, viewDistance } = resolveGraphics(g);
+    this.store.update('graphics', { resolution, shadows, grass, viewDistance, ...patch, quality: 'custom' });
+  }
+
   private frame(label: string, control: HTMLElement, value?: HTMLElement): HTMLDivElement {
     const row = el('div', 'settings-row');
     row.append(el('span', 'settings-label', label), control);
@@ -215,10 +246,12 @@ export class SettingsScreen implements MenuScreen {
     key: keyof (typeof SETTINGS_RANGE)[S] & keyof Settings[S] & string,
     label: string,
     format: (v: number) => string,
+    /** Para a opção que não é lida e gravada direto na loja. */
+    via?: { read(): number; write(v: number): void },
   ): Row {
     const [min, max, step] = SETTINGS_RANGE[section][key] as unknown as readonly [number, number, number];
-    const read = (): number => this.store.value[section][key] as number;
-    const write = (v: number): void => this.store.update(section as SettingsSection, { [key]: v });
+    const read = via?.read ?? ((): number => this.store.value[section][key] as number);
+    const write = via?.write ?? ((v: number): void => this.store.update(section as SettingsSection, { [key]: v }));
     const input = el('input', 'settings-range');
     input.type = 'range';
     input.min = String(min);

@@ -9,6 +9,7 @@ import pebblesData from '../data/rock-pebbles.json';
 import shoreData from '../data/rock-shore.json';
 import { applyRetroMaterials } from '../render/retro-material';
 import { trailAt } from './ground-cover';
+import { boundInstances, groupByBlock, hideBeyond } from './instance-blocks';
 import type { Terrain } from './terrain';
 
 /** O que o kit do Blender grava de cada variação (tools/blender/lib/rock.py). */
@@ -249,9 +250,10 @@ export async function loadRockModels(load: (url: string) => Promise<GLTF>): Prom
   return models;
 }
 
-/** Desenha as pedras: uma malha instanciada por variação de cada tipo. */
+/** Desenha as pedras: malhas instanciadas por variação de cada tipo, em blocos do mapa. */
 export class Rocks {
   readonly object = new THREE.Group();
+  private readonly meshes: THREE.InstancedMesh[] = [];
 
   constructor(models: RockModels, spots: RockSpot[]) {
     const matrix = new THREE.Matrix4();
@@ -271,23 +273,30 @@ export class Rocks {
         if (!source?.isMesh) throw new Error(`Variação "${name}" não encontrada em ${rockModelUrl(kind)}`);
         const mine = spots.filter((s) => s.kind === kind && s.variant === variant);
         if (mine.length === 0) return;
-        const mesh = new THREE.InstancedMesh(source.geometry, source.material, mine.length);
-        mine.forEach((s, i) => {
-          position.set(s.x, s.y, s.z);
-          quaternion.setFromAxisAngle(up, s.yaw);
-          scale.setScalar(s.scale);
-          mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
-          // Umas mais claras, outras mais escuras
-          mesh.setColorAt(i, tone.setScalar(0.86 + 0.26 * cellRandom(Math.round(s.x * 10), Math.round(s.z * 10), 77)));
+        groupByBlock(mine).forEach((block, n) => {
+          const mesh = new THREE.InstancedMesh(source.geometry, source.material, block.length);
+          block.forEach((s, i) => {
+            position.set(s.x, s.y, s.z);
+            quaternion.setFromAxisAngle(up, s.yaw);
+            scale.setScalar(s.scale);
+            mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
+            // Umas mais claras, outras mais escuras
+            mesh.setColorAt(i, tone.setScalar(0.86 + 0.26 * cellRandom(Math.round(s.x * 10), Math.round(s.z * 10), 77)));
+          });
+          boundInstances(mesh);
+          mesh.name = `rocks-${name}-${n}`;
+          mesh.castShadow = kind !== 'pebbles';
+          mesh.receiveShadow = true;
+          this.meshes.push(mesh);
+          this.object.add(mesh);
         });
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere();
-        mesh.name = `rocks-${name}`;
-        mesh.castShadow = kind !== 'pebbles';
-        mesh.receiveShadow = true;
-        this.object.add(mesh);
       });
     }
+  }
+
+  /** Todo frame: esconde os blocos que a névoa já cobriu. `far`: onde a névoa fecha. */
+  update(eye: THREE.Vector3, far: number): void {
+    hideBeyond(this.meshes, eye, far);
   }
 }
 

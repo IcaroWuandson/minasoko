@@ -129,6 +129,28 @@ describe('configurações', () => {
     expect('extra' in s).toBe(false);
   });
 
+  it('qualidade: abre no automático e aceita só o que conhece', () => {
+    const d = createDefaults();
+    expect(d.graphics.quality).toBe('auto');
+    expect(d.graphics.autoLevel).toBeNull();
+    const s = sanitize({ graphics: { quality: 'medium', autoLevel: 'low', showFps: true } }, d);
+    expect(s.graphics).toMatchObject({ quality: 'medium', autoLevel: 'low', showFps: true });
+    const bad = sanitize({ graphics: { quality: 'ultra', autoLevel: 'máximo', showFps: 'sim' } }, d);
+    expect(bad.graphics).toMatchObject({ quality: 'auto', autoLevel: null, showFps: false });
+  });
+
+  it('dado salvo antes da qualidade automática: quem tinha mexido nas opções fica com elas', () => {
+    const untouched = JSON.stringify({ graphics: { resolution: 2, shadows: 'high', grass: 'high', viewDistance: 1 } });
+    expect(new SettingsStore(fakeStorage(untouched)).value.graphics.quality).toBe('auto');
+    const tuned = JSON.stringify({ graphics: { resolution: 1, shadows: 'low', grass: 'high', viewDistance: 1 } });
+    const store = new SettingsStore(fakeStorage(tuned));
+    expect(store.value.graphics.quality).toBe('custom');
+    expect(store.value.graphics.shadows).toBe('low');
+    // A escolha depois disso é respeitada
+    store.update('graphics', { quality: 'auto' });
+    expect(store.value.graphics.quality).toBe('auto');
+  });
+
   it('dado corrompido ou storage que falha não derruba o jogo', () => {
     expect(new SettingsStore(fakeStorage('{não é json')).value).toEqual(createDefaults());
     const broken: SettingsStorage = {

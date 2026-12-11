@@ -53,6 +53,10 @@ interface Herd {
 
 const wander = new Perlin(7307);
 const TAU = Math.PI * 2;
+/** Distância (m) até onde um animal é desenhado, com o alcance em 1. */
+const SIGHT = 190;
+/** Fora de vista, o animal é atualizado um quadro a cada tantos. */
+const UNSEEN_EVERY = 4;
 const CELL = 8;
 /** Desvios tentados quando o caminho em frente está fechado (rad), do menor para o maior. */
 const DETOURS = [0, 0.45, 0.9, 1.4, 2, 2.6, Math.PI];
@@ -380,6 +384,9 @@ export class Animals {
   readonly animals: Animal[] = [];
   readonly ground: AnimalGround;
   private readonly herds: Herd[] = [];
+  /** Multiplica a distância até onde os animais são desenhados (nível de qualidade). */
+  range = 1;
+  private frame = 0;
 
   constructor(
     private readonly models: AnimalModels,
@@ -469,11 +476,15 @@ export class Animals {
         }
       }
     }
-    for (const animal of this.animals) {
-      animal.update(step, time, this.ground, watcher);
-      // Longe da câmera o animal continua vivendo, mas não precisa ser desenhado
-      if (eye) animal.rig.object.visible = eye.distanceToSquared(animal.position) < 190 * 190;
-    }
+    const reach = SIGHT * this.range;
+    this.frame++;
+    this.animals.forEach((animal, i) => {
+      // Longe da câmera o animal continua vivendo, mas não é desenhado e pensa menos vezes
+      const seen = !eye || eye.distanceToSquared(animal.position) < reach * reach;
+      if (seen) animal.update(step, time, this.ground, watcher);
+      else if ((this.frame + i) % UNSEEN_EVERY === 0) animal.update(Math.min(step * UNSEEN_EVERY, 0.1), time, this.ground, watcher);
+      if (eye) animal.rig.object.visible = seen;
+    });
   }
 
   private makeRig(id: AnimalSpeciesId): AnimalRig {
