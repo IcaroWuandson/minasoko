@@ -66,7 +66,9 @@ export function legLength(figure: Figure): number {
  */
 export function poseBiped(figure: Figure, style: BipedStyle, p: BipedPose): void {
   const b = figure.bones;
-  const leg = legLength(figure);
+  // Quem não tem pernas (a nure-onna) só usa o tronco, os braços e a cabeça
+  const legs = 'thigh_L' in b;
+  const leg = legs ? legLength(figure) : 1;
   // A abertura sai do comprimento da passada: assim o pé de apoio não escorrega no chão
   const swing = (Math.asin(Math.min(0.6, style.stride / (4 * leg))) / DEG) * p.move;
   const walk = 1 - p.swim;
@@ -86,11 +88,13 @@ export function poseBiped(figure: Figure, style: BipedStyle, p: BipedPose): void
     const shinSwim = 95 * (1 - kick);
     const thigh = mix(thighWalk, thighSwim, p.swim);
     const shin = mix(shinWalk, shinSwim, p.swim);
-    rot(b[`thigh_${side}`], thigh, 0, sign * p.swim * (8 + 30 * (1 - kick)));
-    rot(b[`shin_${side}`], shin);
-    // O pé de apoio fica chapado no chão; nadando, estica como nadadeira
-    rot(b[`foot_${side}`], mix(-(thigh + shin) * (1 - lifted * 0.15), 45 * kick, p.swim));
-    if (lifted === 0) drop = Math.max(drop, leg * (1 - Math.cos(thigh * DEG)));
+    if (legs) {
+      rot(b[`thigh_${side}`], thigh, 0, sign * p.swim * (8 + 30 * (1 - kick)));
+      rot(b[`shin_${side}`], shin);
+      // O pé de apoio fica chapado no chão; nadando, estica como nadadeira
+      rot(b[`foot_${side}`], mix(-(thigh + shin) * (1 - lifted * 0.15), 45 * kick, p.swim));
+      if (lifted === 0) drop = Math.max(drop, leg * (1 - Math.cos(thigh * DEG)));
+    }
 
     // Braços: balançam ao contrário das pernas; nadando, braçada de peito
     const armWalk = style.arms * Math.cos(phase) * p.move;

@@ -201,6 +201,8 @@ export const HOMURA: MapDefinition = {
   grass: { density: 0.6, tall: 0, salt: 2 },
   birds: { flocks: { crow: 5, kite: 1, sparrow: 0, heron: 0 }, salt: 2 },
   animals: { herds: { deer: 0, fox: 1, tanuki: 0, boar: 2 }, salt: 2 },
+  // Lava e fonte termal: os Afogados não nascem aqui
+  enemies: { counts: { funayurei: 0, 'nure-onna': 0 }, salt: 2 },
   trees: { density: 0.12, coastal: false, treeline: 30, salt: 2 },
   backdrop: {
     ground: '#4a4040',
