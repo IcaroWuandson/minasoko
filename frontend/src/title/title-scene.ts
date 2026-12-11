@@ -13,6 +13,7 @@ import { CAMP, SITES, fromSite } from '../world/village-layout';
 import type { WorldLevel } from '../world/world-level';
 import { Campfire } from './campfire';
 import { MoguPeek } from './mogu-peek';
+import { MOGU_MODEL_URL } from '../companion/mogu';
 import { SeatedActs } from './seated-acts';
 import { TitleDirector, resolveShot, shotPosition, type Vec3, type WorldShot } from './title-camera';
 import { TOUR } from './tour-shots';
@@ -21,7 +22,7 @@ import { TOUR } from './tour-shots';
 const CAMP_CAMERA = { x: -72.2, height: 0.95, z: -19.85, fov: 46 };
 const CAMP_LOOK = { x: -60, y: LAKE.level + 0.75, z: -19.75 };
 /** Onde o Mogu espia: dentro do lago, entre a fogueira e a outra margem. */
-const MOGU_SPOT = { x: -61.6, z: -18.5 };
+export const MOGU_SPOT = { x: -61.6, z: -18.5 };
 /** Segundos a mais, depois de a Nagi ficar de pé, até o jogo começar. */
 const LEAVE_TAIL = 0.35;
 
@@ -62,7 +63,7 @@ export class TitleScene {
   private readonly root = new THREE.Group();
   private colliders: RAPIER.Collider[] = [];
   private readonly onWake = (): void => this.wake();
-  private readonly mogu: MoguPeek;
+  private mogu: MoguPeek;
   private readonly director: TitleDirector;
   private readonly shots: WorldShot[];
   private readonly noise = new Perlin(51);
@@ -93,6 +94,19 @@ export class TitleScene {
     title.fire.object.position.copy(at);
     title.root.add(title.fire.object);
     title.physics = physics;
+    try {
+      // O Mogu que espia do lago é o modelo do jogo
+      const gltf = await assets.loadGLTF(MOGU_MODEL_URL);
+      if (!title.disposed) {
+        const visible = title.mogu.object.visible;
+        title.mogu.object.removeFromParent();
+        title.mogu = new MoguPeek(MOGU_SPOT, LAKE.level, CAMP.seat, gltf);
+        title.mogu.object.visible = visible;
+        title.root.add(title.mogu.object);
+      }
+    } catch (err) {
+      console.warn('O Mogu não carregou', err);
+    }
     try {
       const piece = (await loadBuilding(assets, 'campfire')).pieces.get('campfire');
       // A tela de início pode ter sido descartada enquanto o modelo carregava
