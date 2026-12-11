@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cover as tint, trailAt } from './ground-cover';
+import { yardAt } from './village-layout';
 import type { Terrain } from './terrain';
 
 export interface TerrainTextures {
@@ -70,7 +71,9 @@ export function createTerrainMesh(
       let sand = 1 - smoothstep(opts.seaLevel + 0.9, opts.seaLevel + 2.2, h + patch * 0.8);
       // Terra: ladeiras, poucas manchas e trilhas finas (onde um ruído largo cruza o zero)
       const trail = trailAt(x, z);
-      let dirt = Math.max(smoothstep(21, 31, slope), smoothstep(0.34, 0.5, patch) * 0.7, trail * 0.9);
+      // ...e o chão batido em volta das construções
+      const yard = yardAt(x, z) * (0.75 + 0.25 * patch);
+      let dirt = Math.max(smoothstep(21, 31, slope), smoothstep(0.34, 0.5, patch) * 0.7, trail * 0.9, yard);
       let shade = 1;
       for (const lake of lakes) {
         if (lake.near[i] === 0) continue;
