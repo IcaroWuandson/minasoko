@@ -139,6 +139,11 @@ export class RetroWater {
     this.mesh.frustumCulled = false;
   }
 
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+
   update(time: number): void {
     this.uniforms.uTime.value = time;
   }

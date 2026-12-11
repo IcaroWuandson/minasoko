@@ -157,13 +157,13 @@ describe('terreno', () => {
 
 describe('água', () => {
   it('o lago é uma bacia fechada acima do mar; o mar chega até a borda sul', () => {
-    const area = count(ground.lakeMask) * ground.terrain.step ** 2;
+    const area = count(ground.waterMasks[0]) * ground.terrain.step ** 2;
     expect(area).toBeGreaterThan(1200);
     expect(area).toBeLessThan(4500);
-    expect(touchesBorder(ground.lakeMask)).toBe(false);
+    expect(touchesBorder(ground.waterMasks[0])).toBe(false);
     expect(LAKE.level).toBeGreaterThan(SEA_LEVEL + 3);
-    expect(touchesBorder(ground.seaMask)).toBe(true);
-    expect(ground.lakeMask.some((v, i) => v === 1 && ground.seaMask[i] === 1)).toBe(false);
+    expect(touchesBorder(ground.waterMasks[1])).toBe(true);
+    expect(ground.waterMasks[0].some((v, i) => v === 1 && ground.waterMasks[1][i] === 1)).toBe(false);
   });
 
   it('a praia desce devagar até o mar', () => {
@@ -206,7 +206,7 @@ describe('água', () => {
   it('a onda calculada no jogo fica dentro da altura configurada e some na borda do mapa', () => {
     const sea = new RetroWater(ground.terrain, {
       level: SEA_LEVEL,
-      mask: ground.seaMask,
+      mask: ground.waterMasks[1],
       shallow: '#000',
       deep: '#000',
       sky: '#000',
