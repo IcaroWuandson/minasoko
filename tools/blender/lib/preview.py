@@ -106,3 +106,64 @@ def render_views(path, root, angles=(-35, 0, 90, 180), center=None, height=None,
     out.file_format = 'PNG'
     out.save()
     bpy.data.images.remove(out)
+
+
+def flat_material(name, color):
+    """Material de uma cor só (colisão, boneco de escala)."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    bsdf.inputs['Base Color'].default_value = (*color, 1)
+    bsdf.inputs['Roughness'].default_value = 1.0
+    return mat
+
+
+def render_grid(path, tiles, cols=3, res=(640, 540)):
+    """
+    Renderiza vários quadros com a câmera em órbita e junta numa grade.
+    Cada quadro é um dict:
+      az, el    azimute e elevação da câmera em graus (az 0 = de frente; 90 = pelo lado direito)
+      center    ponto olhado, em coordenadas do Blender
+      size      tamanho enquadrado (metros no lado maior da imagem)
+      hide      objetos escondidos neste quadro
+    """
+    from mathutils import Vector
+
+    scene = bpy.context.scene
+    cam = scene.camera
+    scene.render.resolution_x, scene.render.resolution_y = res
+    shots = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, tile in enumerate(tiles):
+            az, el = math.radians(tile['az']), math.radians(tile['el'])
+            center = Vector(tile['center'])
+            away = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+            cam.location = center + away * 200
+            cam.rotation_euler = (-away).to_track_quat('-Z', 'Y').to_euler()
+            cam.data.ortho_scale = tile['size']
+            cam.data.clip_end = 1000
+            hidden = list(tile.get('hide', ()))
+            for obj in hidden:
+                obj.hide_render = True
+            scene.render.filepath = os.path.join(tmp, f'tile-{i}.png')
+            bpy.ops.render.render(write_still=True)
+            for obj in hidden:
+                obj.hide_render = False
+            img = bpy.data.images.load(scene.render.filepath)
+            w, h = img.size
+            px = np.empty(w * h * 4, dtype=np.float32)
+            img.pixels.foreach_get(px)
+            shots.append(px.reshape(h, w, 4))
+            bpy.data.images.remove(img)
+
+    while len(shots) % cols:
+        shots.append(np.full_like(shots[0], 0.13))
+    rows = [np.concatenate(shots[i:i + cols], axis=1) for i in range(0, len(shots), cols)]
+    sheet = np.concatenate(rows[::-1], axis=0)  # a linha 0 da imagem do Blender é a de baixo
+    h, w, _ = sheet.shape
+    out = bpy.data.images.new('preview-grid', w, h, alpha=False)
+    out.pixels.foreach_set(sheet.ravel())
+    out.filepath_raw = path
+    out.file_format = 'PNG'
+    out.save()
+    bpy.data.images.remove(out)

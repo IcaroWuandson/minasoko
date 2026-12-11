@@ -15,7 +15,8 @@ def save_blend(path):
     bpy.ops.wm.save_as_mainfile(filepath=path)
 
 
-def export_glb(path, objects):
+def export_glb(path, objects, images=True):
+    """`images=False`: o .glb leva só os nomes dos materiais; o jogo aplica texturas compartilhadas."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:
@@ -28,6 +29,7 @@ def export_glb(path, objects):
         export_yup=True,
         export_animations=False,
         export_skins=True,
+        export_image_format='AUTO' if images else 'NONE',
     )
     return os.path.getsize(path)
 
