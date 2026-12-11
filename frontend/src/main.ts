@@ -6,6 +6,7 @@ import { Assets } from './core/assets';
 import { Audio } from './core/audio';
 import { Debug } from './core/debug';
 import { GameState } from './core/game-state';
+import { GameSounds } from './core/game-sounds';
 import { SettingsStore, browserStorage, createDefaults, type Settings } from './core/settings';
 import { PlayerController } from './player/player-controller';
 import { CameraRig } from './player/camera-rig';
@@ -17,6 +18,7 @@ import type { Level } from './world/level';
 import { NagiModel } from './player/nagi-model';
 import { NagiAnimator } from './player/nagi-animator';
 import { DeepWaterGuard } from './player/deep-water-guard';
+import { PlayerSoundTracker } from './player/player-sound-events';
 import { Hud } from './ui/hud';
 import { GameMenu } from './ui/game-menu';
 import { MenuMusic } from './ui/menu-music';
@@ -75,6 +77,8 @@ async function main(): Promise<void> {
   scene.add(player.object);
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
+  const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
+  const soundTracker = new PlayerSoundTracker();
 
   // Configurações do jogador: valem agora e a cada mudança no menu
   const fogBase = scene.fog instanceof THREE.Fog ? { near: scene.fog.near, far: scene.fog.far } : null;
@@ -151,6 +155,8 @@ async function main(): Promise<void> {
     const playing = game.playing;
     input.setEnabled(playing);
     hud.setVisible(playing);
+    // O vento de fundo só sopra durante o jogo
+    sounds.setWind(playing);
     // O painel de debug ficaria por cima do rolo do menu
     debug.setSuppressed(!playing);
     if (playing) {
@@ -164,7 +170,10 @@ async function main(): Promise<void> {
   };
   game.onChange((mode, previous) => {
     // Voltar ao título recomeça a fase: a Nagi volta ao ponto de partida
-    if (mode === 'title' && previous === 'paused') player.teleport(level.spawn);
+    if (mode === 'title' && previous === 'paused') {
+      player.teleport(level.spawn);
+      soundTracker.reset();
+    }
     enterMode();
   });
   enterMode();
@@ -262,6 +271,10 @@ async function main(): Promise<void> {
       waterGuard.fixedUpdate();
       level.sync();
       if (player.object.position.y < -30) player.teleport(level.spawn);
+      // Sons da Nagi: o rastreador acompanha sempre, mas só se ouve durante o jogo
+      const feet = player.feet;
+      const heard = soundTracker.update(dt, player, level.waterDepthAt?.(feet.x, feet.y, feet.z) ?? 0);
+      if (game.playing) for (const event of heard) sounds.play(event);
     },
     (alpha, frameDt) => {
       if (game.mode !== 'paused') {
@@ -271,6 +284,7 @@ async function main(): Promise<void> {
         nagi.scarf.update(frameDt, time);
         cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
         level.update(frameDt, time, camera);
+        sounds.update(frameDt);
       }
       physics.updateDebug();
       renderer.render(scene, camera);
@@ -297,7 +311,7 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds } });
 }
 
 main().catch((err) => {

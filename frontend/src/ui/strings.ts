@@ -45,7 +45,7 @@ export const text = {
     master: 'Volume geral',
     music: 'Música',
     sfx: 'Efeitos',
-    audioNote: 'Por enquanto só o menu tem música e sons. Os do jogo ainda vão chegar.',
+    audioNote: 'A música toca só no menu por enquanto; durante o jogo há os sons da Nagi e o vento.',
     bindingsNote: 'Só o teclado pode ser trocado. As setas também movem a Nagi.',
     restore: 'Restaurar padrão',
     yes: 'Sim',
