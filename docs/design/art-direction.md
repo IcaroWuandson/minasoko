@@ -111,8 +111,12 @@ Luz e hora do dia:
 | Pedras da margem (3 variações) | aguardando aprovação | [modelo](../previews/rock-shore.png), [no mundo](../previews/world-rocks-grass.png) |
 | Pedrinhas (3 grupos) | aguardando aprovação | [modelo](../previews/rock-pebbles.png), [no mundo](../previews/world-rocks-grass.png) |
 | Grama (3 tufos) e capim alto (2) | aguardando aprovação | [modelo](../previews/grass.png), [no mundo](../previews/world-rocks-grass.png) |
+| Corvo | aguardando aprovação | [modelo](../previews/bird-crow.png), [no mundo](../previews/world-birds.png) |
+| Garça-branca | aguardando aprovação | [modelo](../previews/bird-heron.png), [no mundo](../previews/world-birds.png) |
+| Pardal | aguardando aprovação | [modelo](../previews/bird-sparrow.png), [no mundo](../previews/world-birds.png) |
+| Milhafre (*tobi*) | aguardando aprovação | [modelo](../previews/bird-kite.png), [no mundo](../previews/world-birds.png) |
 
-Próximos, nesta ordem: pássaros (corvo, garça, pardal e milhafre) → animais → refazer Mogu e
+Próximos, nesta ordem: animais → refazer Mogu e
 inimigos.
 
 ### Terreno e água (como é feito)

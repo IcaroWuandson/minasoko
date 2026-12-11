@@ -1,0 +1,110 @@
+{
+  "generatedBy": "tools/blender/build-bird-kite.py",
+  "measures": {
+    "span": 1.5,
+    "length": 0.605,
+    "height": 0.232,
+    "legLength": 0.1
+  },
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "body",
+      "parent": "root",
+      "position": [
+        0.0,
+        0.147,
+        0.0
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "body",
+      "position": [
+        0.0,
+        0.016,
+        0.095
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.029,
+        0.07
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "body",
+      "position": [
+        0.0,
+        0.008,
+        -0.11
+      ]
+    },
+    {
+      "name": "wing_L",
+      "parent": "body",
+      "position": [
+        0.06,
+        0.033,
+        0.04
+      ]
+    },
+    {
+      "name": "wingtip_L",
+      "parent": "wing_L",
+      "position": [
+        0.3,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "wing_R",
+      "parent": "body",
+      "position": [
+        -0.06,
+        0.033,
+        0.04
+      ]
+    },
+    {
+      "name": "wingtip_R",
+      "parent": "wing_R",
+      "position": [
+        -0.3,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "leg_L",
+      "parent": "body",
+      "position": [
+        0.035,
+        -0.047,
+        -0.01
+      ]
+    },
+    {
+      "name": "leg_R",
+      "parent": "body",
+      "position": [
+        -0.035,
+        -0.047,
+        -0.01
+      ]
+    }
+  ]
+}

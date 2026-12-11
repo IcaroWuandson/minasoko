@@ -199,6 +199,7 @@ export const HOMURA: MapDefinition = {
   ground: { tint: '#8c8078', grassTo: 'rock', grassKeep: 0.08 },
   rocks: { density: 1.4, salt: 2 },
   grass: { density: 0.6, tall: 0, salt: 2 },
+  birds: { flocks: { crow: 5, kite: 1, sparrow: 0, heron: 0 }, salt: 2 },
   trees: { density: 0.12, coastal: false, treeline: 30, salt: 2 },
   backdrop: {
     ground: '#4a4040',

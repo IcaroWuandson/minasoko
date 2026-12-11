@@ -1,0 +1,110 @@
+{
+  "generatedBy": "tools/blender/build-bird-sparrow.py",
+  "measures": {
+    "span": 0.21,
+    "length": 0.14,
+    "height": 0.08,
+    "legLength": 0.03
+  },
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "body",
+      "parent": "root",
+      "position": [
+        0.0,
+        0.046,
+        0.003
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "body",
+      "position": [
+        0.0,
+        0.007,
+        0.027
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "position": [
+        0.0,
+        0.011,
+        0.024
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "body",
+      "position": [
+        0.0,
+        0.006,
+        -0.021
+      ]
+    },
+    {
+      "name": "wing_L",
+      "parent": "body",
+      "position": [
+        0.02,
+        0.014,
+        0.017
+      ]
+    },
+    {
+      "name": "wingtip_L",
+      "parent": "wing_L",
+      "position": [
+        0.04,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "wing_R",
+      "parent": "body",
+      "position": [
+        -0.02,
+        0.014,
+        0.017
+      ]
+    },
+    {
+      "name": "wingtip_R",
+      "parent": "wing_R",
+      "position": [
+        -0.04,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "leg_L",
+      "parent": "body",
+      "position": [
+        0.011,
+        -0.016,
+        -0.001
+      ]
+    },
+    {
+      "name": "leg_R",
+      "parent": "body",
+      "position": [
+        -0.011,
+        -0.016,
+        -0.001
+      ]
+    }
+  ]
+}

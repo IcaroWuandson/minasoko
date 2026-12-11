@@ -144,6 +144,7 @@ export const IWANE: MapDefinition = {
   ground: { tint: '#e6cfa0', grassTo: 'dirt', grassKeep: 0.3 },
   rocks: { density: 1.7, salt: 1 },
   grass: { density: 0.8, tall: 1.4, salt: 1 },
+  birds: { flocks: { crow: 4, kite: 3, sparrow: 1 }, salt: 1 },
   trees: { density: 0.45, coastal: false, treeline: 40, salt: 1 },
   backdrop: {
     ground: '#a89263',

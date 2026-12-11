@@ -7,8 +7,8 @@ export interface Level {
   readonly spawn: THREE.Vector3;
   /** Depois do physics.step(): copia corpos dinâmicos para os visuais. */
   sync(): void;
-  /** Todo frame de render: animações, luzes, água. */
-  update(frameDt: number, time: number, camera: THREE.Camera): void;
+  /** Todo frame de render: animações, luzes, água. `player`: onde a Nagi está (os bichos reagem a ela). */
+  update(frameDt: number, time: number, camera: THREE.Camera, player?: THREE.Vector3): void;
   addDebug?(gui: GUI): void;
   /** Quanto de água tem acima do ponto (m); zero ou negativo = fora d'água. */
   waterDepthAt?(x: number, y: number, z: number): number;

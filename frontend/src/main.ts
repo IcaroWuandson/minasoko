@@ -477,7 +477,7 @@ async function main(): Promise<void> {
           title.update(frameDt, time, (menu.visible && !menu.atRoot) || game.mode === 'story');
           menu.setTouring(title.touring);
         }
-        level.update(frameDt, time, camera);
+        level.update(frameDt, time, camera, player.feet);
         sounds.update(frameDt);
         music.update();
         storyMusic.update();
