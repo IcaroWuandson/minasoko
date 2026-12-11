@@ -150,7 +150,7 @@ Cada fase termina com algo jogável. Detalhes em [mecânicas](docs/design/mechan
 
 1. **Movimento** ✅: andar, correr, pular, degraus, rampas, câmera sem atravessar parede, agachar, pendurar e subir bordas. *Pronta quando andar pela vila parecer bom.*
 2. **Personagem** (aguardando aprovação): Nagi com esqueleto e 11 animações feitas em código, lenço com vento por Perlin noise. *Pronta quando nenhuma troca de animação "estalar".*
-   - **Troca de assets em andamento** (retrô realista): Nagi ✅ → terreno e água ✅ → pinheiro-negro (aguardando aprovação) → construções do Japão feudal e relevo de colinas (aguardando aprovação) → mais construções → outras árvores (cedro, bordo, bambu) → pássaros → animais → Mogu e inimigos.
+   - **Troca de assets em andamento** (retrô realista): Nagi ✅ → terreno e água ✅ → pinheiro-negro (aguardando aprovação) → construções do Japão feudal e relevo de colinas ✅ → segundo lote de construções (casa do chefe, oficina, torre do sino, torii, lanterna, cerca, poço) ✅ → outras árvores (cedro, bordo, bambu) → pássaros → animais → Mogu e inimigos.
 3. **Água e Mogu**: módulo de Perlin noise, água com ondas, raso e fundo, Mogu seguindo, montaria, resgate e prato d'água. *Pronta quando atravessar a vila com o Mogu for natural.*
 4. **Maré**: ciclo automático, sino que controla o nível, objetos que boiam. *Pronta quando um caminho só existir na maré baixa e o jogador perceber sozinho.*
 5. **Combate**: espada, vida, knockback, invencibilidade, trava de mira, kunai. *Pronta quando bater num boneco de treino for satisfatório.*

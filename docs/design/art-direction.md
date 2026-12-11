@@ -64,18 +64,26 @@ Luz e hora do dia:
 | Nagi | aprovada em 2026-12-10 | [nagi.png](../previews/nagi.png), [no jogo](../previews/nagi-in-game-move.png) |
 | Terreno e água | aprovados em 2026-12-10 | [vistas](../previews/world-views.png), [mapa](../previews/world-map.png), [texturas](../previews/terrain-textures.png) |
 | Pinheiro-negro (3 variações) | aguardando aprovação | [modelo](../previews/tree-pine.png), [no mundo](../previews/world-pines.png) |
-| Texturas de arquitetura (8 + atlas de painéis) | aguardando aprovação | [texturas](../previews/architecture-textures.png), [folha de teste do kit](../previews/arch-kit-test.png) |
-| Casa de fazenda (*minka*) | aguardando aprovação | [house-minka.png](../previews/house-minka.png) |
-| Armazém (*kura*) | aguardando aprovação | [storehouse-kura.png](../previews/storehouse-kura.png) |
-| Torre de vigia | aguardando aprovação | [watchtower.png](../previews/watchtower.png) |
-| Portão, muro e pilar de canto | aguardando aprovação | [gate-wall.png](../previews/gate-wall.png) |
-| Salão do santuário | aguardando aprovação | [shrine-hall.png](../previews/shrine-hall.png) |
-| Pagode de 3 andares | aguardando aprovação | [pagoda.png](../previews/pagoda.png) |
-| Relevo de colinas, vila e pano de fundo | aguardando aprovação | [vistas](../previews/world-village.png), [detalhes e mapa](../previews/world-village-details.png) |
+| Texturas de arquitetura (primeiras 8 + atlas de painéis) | aprovados em 2026-12-10 | [texturas](../previews/architecture-textures.png), [folha de teste do kit](../previews/arch-kit-test.png) |
+| Casa de fazenda (*minka*) | aprovada em 2026-12-10 | [house-minka.png](../previews/house-minka.png) |
+| Armazém (*kura*) | aprovado em 2026-12-10 | [storehouse-kura.png](../previews/storehouse-kura.png) |
+| Torre de vigia | aprovada em 2026-12-10 | [watchtower.png](../previews/watchtower.png) |
+| Portão, muro e pilar de canto | aprovados em 2026-12-10 | [gate-wall.png](../previews/gate-wall.png) |
+| Salão do santuário | aprovado em 2026-12-10 | [shrine-hall.png](../previews/shrine-hall.png) |
+| Pagode de 3 andares | aprovado em 2026-12-10 | [pagoda.png](../previews/pagoda.png) |
+| Relevo de colinas, vila e pano de fundo | aprovados em 2026-12-10 | [vistas](../previews/world-village.png), [detalhes e mapa](../previews/world-village-details.png) |
+| Texturas de bronze, bambu e pedra lavrada | aprovadas em 2026-12-10 | [texturas](../previews/architecture-textures.png) (fileira de baixo) |
+| Casa do chefe da vila | aprovada em 2026-12-10 | [house-chief.png](../previews/house-chief.png) |
+| Oficina (ferraria) | aprovada em 2026-12-10 | [workshop.png](../previews/workshop.png) |
+| Torre do sino | aprovada em 2026-12-10 | [bell-tower.png](../previews/bell-tower.png) |
+| Torii | aprovado em 2026-12-10 | [torii.png](../previews/torii.png) |
+| Lanterna de pedra | aprovada em 2026-12-10 | [stone-lantern.png](../previews/stone-lantern.png) |
+| Cerca de bambu (módulo, mourão, porteira) | aprovada em 2026-12-10 | [fence.png](../previews/fence.png) |
+| Poço | aprovado em 2026-12-10 | [well.png](../previews/well.png) |
+| Segundo lote no mundo | aprovado em 2026-12-10 | [vila](../previews/world-second-batch.png), [santuário e vistas aéreas](../previews/world-second-batch-shrine.png) |
 
-Próximos, nesta ordem: segundo lote de construções (torii, lanterna de pedra, cerca, poço, casa do
-chefe, oficina, torre do sino) → outras árvores (cedro, bordo, bambu) → pássaros → animais →
-refazer Mogu e inimigos.
+Próximos, nesta ordem: outras árvores (cedro, bordo, bambu) → pássaros → animais → refazer Mogu e
+inimigos.
 
 ### Terreno e água (como é feito)
 
@@ -116,8 +124,8 @@ históricos genéricos, desenhados do zero.
   vigas, panos de parede, piso e varanda, escada, guarda-corpo e um telhado só, que faz duas águas,
   quatro águas, irimoya e pirâmide, reto ou curvo, de telha, palha ou tábua). As medidas ficam em
   `lib/arch_style.py`: vão de 1,82 m (*ken*), piso a 0,36 m, parede de 2,4 m.
-- **Texturas:** oito texturas pequenas que se repetem (tábuas, madeira escura, reboco, barro, palha,
-  telha, laca vermelha, pedra) e um atlas de painéis (shoji, porta, treliça, porta de santuário),
+- **Texturas:** onze texturas pequenas que se repetem (tábuas, madeira escura, reboco, barro, palha,
+  telha, laca vermelha, muro de pedra, bronze, bambu, pedra lavrada) e um atlas de painéis (shoji, porta, treliça, porta de santuário),
   pintadas com Perlin noise por `build-architecture-textures.py`. Todas as construções dividem as
   mesmas; o `.glb` leva só o nome do material, e a textura é mapeada em metros (2 m por repetição).
 - **Colisão:** cada peça do kit emite a sua, simples (até ~160 triângulos por construção), no objeto
@@ -132,7 +140,10 @@ históricos genéricos, desenhados do zero.
   casa de fazenda, só varanda (a palha escorrega); armazém, pelo telheiro da lateral até a
   cumeeira; torre de vigia, de patamar em patamar por dentro até a plataforma; muro, pendurando no
   topo, e dali o telhado do portão; salão do santuário, pelo beiral, de qualquer lado; pagode, de
-  beiral em beiral até o terceiro telhado.
+  beiral em beiral até o terceiro telhado. No segundo lote: casa do chefe, pelo beiral da frente ou
+  dos fundos (ou pela ala da cozinha) até a cumeeira; oficina, ela entra andando pela frente aberta
+  e sobe pelo beiral de tábuas; torre do sino, pelo patamar da escada; poço, pelo telhadinho; a
+  cerca ela pula correndo; torii e lanterna só seguram (nada para agarrar).
 - **Prévia:** seis quadros (3/4 de frente e de trás, frente, lado, topo e a colisão em laranja), com
   um boneco de 1,60 m para escala.
 - **Produção em paralelo:** com o kit e a casa de exemplo prontos, as outras construções do lote

@@ -31,9 +31,11 @@ Minasoko desce das montanhas até o mar:
   da província e o caminho dos contrabandistas.
 
 O primeiro recorte jogável (`?scene=world`) é um vale do litoral: colinas verdes baixas em volta,
-um lago, uma vila de casas de palha entre o lago e a praia (com armazém, torre de vigia e um portão
-na estrada), e um santuário vermelho com pagode no morro a leste. As montanhas de verdade ficam
-longe: delas só se vê um monte nevado no horizonte.
+um lago, uma vila de casas de palha entre o lago e a praia (com armazém, poço, torre de vigia, um
+portão na estrada e, na ponta oeste, a casa murada do chefe), a oficina do ferreiro fora do portão,
+e um santuário vermelho com pagode e torre do sino no morro a leste, no fim de um caminho marcado
+por torii e lanternas de pedra. As montanhas de verdade ficam longe: delas só se vê um monte nevado
+no horizonte.
 
 ## A regra do mundo: a maré
 

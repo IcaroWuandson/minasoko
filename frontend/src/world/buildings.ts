@@ -10,7 +10,22 @@ import { addCollisionSolids, splitCollision, type CollisionSolids } from './buil
  * Cada peça tem a malha visível `<peça>` e a colisão `<peça>_col`, com a origem no centro da base,
  * no nível do chão, e a fachada olhando para +z.
  */
-export const BUILDINGS = ['house-minka', 'storehouse-kura', 'watchtower', 'gate-wall', 'shrine-hall', 'pagoda'] as const;
+export const BUILDINGS = [
+  'house-minka',
+  'storehouse-kura',
+  'watchtower',
+  'gate-wall',
+  'shrine-hall',
+  'pagoda',
+  // segundo lote
+  'house-chief',
+  'workshop',
+  'bell-tower',
+  'torii',
+  'stone-lantern',
+  'fence',
+  'well',
+] as const;
 export type BuildingName = (typeof BUILDINGS)[number];
 
 export function isBuilding(name: string): name is BuildingName {

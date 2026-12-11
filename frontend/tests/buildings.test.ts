@@ -42,7 +42,7 @@ describe('arquivos das construções (gerados por tools/blender/build-*.py)', ()
     expect(pieces.length).toBeGreaterThan(0);
     for (const piece of pieces) {
       expect(triangleCount(glb, piece), piece).toBeLessThanOrEqual(BUDGET[name] ?? 1500);
-      expect(triangleCount(glb, piece), piece).toBeGreaterThan(40);
+      expect(triangleCount(glb, piece), piece).toBeGreaterThan(8);
       expect(names, `${piece}_col`).toContain(`${piece}_col`);
       expect(triangleCount(glb, `${piece}_col`), `${piece}_col`).toBeLessThanOrEqual(160);
       // A colisão é toda de sólidos convexos (nada de triângulo solto: a Nagi travaria no ar)
@@ -475,5 +475,298 @@ describe.skipIf(!glbExists(modelPath('watchtower')))('torre de vigia no jogo', (
     sim.step(2);
     expect(sim.feet.y).toBeCloseTo(6.2, 1);
     sim.move(0, 0);
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('workshop')))('oficina no jogo', () => {
+  const HALF_X = 2 * KEN;
+  const HALF_Z = 1.5 * KEN;
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    sim = await yard([{ path: modelPath('workshop'), piece: 'workshop' }]);
+    sim.step(1 / 60);
+  });
+
+  it.each([-2.73, -0.91, 0.91, 2.73])('entra andando pela frente aberta (vão em x = %s) e sai de novo', (x) => {
+    sim.placeAt(x, 8);
+    sim.move(0, 1);
+    sim.step(2.2);
+    expect(sim.feet.z).toBeLessThan(HALF_Z - 0.5); // está lá dentro
+    expect(sim.feet.z).toBeGreaterThan(-HALF_Z); // e a parede do fundo (ou um móvel) segura
+    expect(sim.feet.y).toBeLessThan(0.1);
+    sim.move(0, -1);
+    sim.step(2.5);
+    expect(sim.feet.z).toBeGreaterThan(HALF_Z + 1);
+  });
+
+  it('as três paredes seguram por fora', () => {
+    for (const [x, z, mx, my] of [[0, -9, 0, -1], [2, -9, 0, -1], [-10, 0.5, 1, 0], [10, 0, -1, 0], [10, -1.5, -1, 0]] as const) {
+      sim.placeAt(x, z);
+      sim.move(mx, my);
+      sim.step(4);
+      const inside = Math.abs(sim.feet.x) < HALF_X - 0.2 && Math.abs(sim.feet.z) < HALF_Z - 0.2;
+      expect(inside, `entrou vindo de (${x}, ${z}): parou em ${sim.feet.x.toFixed(2)}, ${sim.feet.z.toFixed(2)}`).toBe(false);
+    }
+  });
+
+  it.each([
+    ['frente', 1, 0.9],
+    ['fundos', -1, -1.5],
+  ] as const)('do chão, pendura no beiral de tábuas e anda até a cumeeira: %s', (_side, sign, off) => {
+    const [lip] = climbEaves(sim, 'z', sign, off, HALF_Z + 0.8, 1);
+    expect(lip).toBeGreaterThan(2.3);
+    expect(lip).toBeLessThan(3.05);
+    sim.move(0, sign);
+    let top = lip;
+    for (let i = 0; i < 200; i++) {
+      sim.step(1 / 60);
+      top = Math.max(top, sim.feet.y);
+    }
+    expect(top).toBeGreaterThan(lip + 1.0);
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('fence')))('cerca de bambu no jogo', () => {
+  // Montagem como na frente das casas: mourão, módulo, porteira, módulo, mourão
+  const MODULE = 2 * KEN;
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    const path = modelPath('fence');
+    sim = await yard([
+      { path, piece: 'fence', x: -MODULE },
+      { path, piece: 'fence-gate' },
+      { path, piece: 'fence', x: MODULE },
+      { path, piece: 'fence-post', x: -1.5 * MODULE },
+      { path, piece: 'fence-post', x: 1.5 * MODULE },
+    ]);
+    sim.step(1 / 60);
+  });
+
+  it('a cerca segura quem anda contra ela, dos dois lados, sem fresta nas emendas', () => {
+    for (let x = 1.0; x <= 1.5 * MODULE; x += 0.3) {
+      for (const sx of [-1, 1]) {
+        for (const side of [-1, 1]) {
+          sim.placeAt(sx * x, side * 4);
+          sim.move(0, side);
+          sim.step(2.5);
+          expect(sim.feet.z * side, `x = ${(sx * x).toFixed(2)}, lado ${side}`).toBeGreaterThan(0.2);
+        }
+      }
+    }
+  });
+
+  it.each([0, 0.3, -0.3])('atravessa a porteira nos dois sentidos (x = %s)', (x) => {
+    sim.placeAt(x, 5);
+    sim.move(0, 1);
+    sim.step(2.5);
+    expect(sim.feet.z).toBeLessThan(-3);
+    sim.move(0, -1);
+    sim.step(2.5);
+    expect(sim.feet.z).toBeGreaterThan(3);
+  });
+
+  it.each([-MODULE, MODULE - 0.9])('correndo, pula por cima da cerca (x = %s)', (x) => {
+    sim.placeAt(x, 6);
+    sim.move(0, 1);
+    for (let i = 0; i < 300 && sim.feet.z > 1.0; i++) sim.step(1 / 60);
+    sim.press('jump');
+    sim.step(1.5);
+    expect(sim.feet.z).toBeLessThan(-1.5);
+    expect(sim.feet.y).toBeLessThan(0.1);
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('well')))('poço no jogo', () => {
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    sim = await yard([{ path: modelPath('well'), piece: 'well' }]);
+    sim.step(1 / 60);
+  });
+
+  it('a boca de pedra segura de todos os lados e ela não bate a cabeça no telhadinho', () => {
+    for (let a = 0; a < 360; a += 30) {
+      const dx = Math.sin((a * Math.PI) / 180);
+      const dz = Math.cos((a * Math.PI) / 180);
+      sim.placeAt(dx * 6, dz * 6);
+      sim.move(-dx, dz);
+      let r = Infinity; // o mais perto do centro que ela chegou (numa quina da boca ela desliza e passa ao lado)
+      for (let i = 0; i < 180; i++) {
+        sim.step(1 / 60);
+        r = Math.min(r, Math.hypot(sim.feet.x, sim.feet.z));
+        expect(sim.feet.y).toBeLessThan(0.1);
+      }
+      expect(r, `vindo de ${a}°`).toBeGreaterThan(0.9);
+      expect(r, `vindo de ${a}°`).toBeLessThan(2.2); // chegou perto: nada a segurou antes
+    }
+  });
+
+  it('do chão, pendura no beiral do telhadinho e sobe', () => {
+    const glb = readGlb(modelPath('well'));
+    const [lip] = climbEaves(sim, 'z', 1, 0.3, bounds(glb, 'well_col').max[2], 1);
+    expect(lip).toBeGreaterThan(2.2);
+    expect(lip).toBeLessThan(2.8);
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('bell-tower')))('torre do sino no jogo', () => {
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    sim = await yard([{ path: modelPath('bell-tower'), piece: 'bell-tower' }]);
+    sim.step(1 / 60);
+  });
+
+  it('sobe a escada até o pódio e o sino segura', () => {
+    sim.placeAt(0, 9);
+    sim.move(0, 1);
+    sim.step(4);
+    expect(sim.feet.y).toBeCloseTo(0.9, 1);
+    expect(sim.feet.z).toBeGreaterThan(0.7); // parou no sino
+    expect(sim.feet.z).toBeLessThan(1.6);
+  });
+
+  it('passa pelo pódio entre os pilares, ao lado do sino, e desce do outro lado', () => {
+    sim.placeAt(0.5, 9);
+    sim.move(0, 1); // pela escada (2 m de largura) até o patamar
+    for (let i = 0; i < 600 && sim.feet.z > 2.9; i++) sim.step(1 / 60);
+    sim.input.walk = true;
+    sim.move(1, 0); // um passo para o lado: o corredor entre o sino e o pilar tem 0,9 m
+    for (let i = 0; i < 240 && sim.feet.x < 0.88; i++) sim.step(1 / 60);
+    sim.input.walk = false;
+    sim.move(0, 1);
+    sim.step(3);
+    expect(sim.feet.z).toBeLessThan(-3);
+  });
+
+  it('do patamar da escada, pendura no beiral, sobe e anda até a cumeeira', () => {
+    sim.placeAt(0, 9);
+    sim.input.walk = true;
+    sim.move(0, 1);
+    for (let i = 0; i < 600 && sim.feet.z > 3.05; i++) sim.step(1 / 60);
+    sim.input.walk = false;
+    sim.move(0, 0);
+    sim.step(0.3);
+    expect(sim.feet.y).toBeCloseTo(0.9, 1);
+    sim.move(0, 1);
+    sim.press('jump');
+    for (let i = 0; i < 90 && sim.player.state !== 'hang'; i++) sim.step(1 / 60);
+    expect(sim.player.state).toBe('hang');
+    sim.move(0, 0);
+    sim.press('jump');
+    sim.step(1.0);
+    const lip = sim.feet.y;
+    expect(lip - 0.9).toBeGreaterThan(1.7); // a aba fica na faixa de pendurar, medida do pódio
+    expect(lip - 0.9).toBeLessThan(3.05);
+    sim.move(0, 1);
+    let top = lip;
+    for (let i = 0; i < 240; i++) {
+      sim.step(1 / 60);
+      top = Math.max(top, sim.feet.y);
+    }
+    expect(top).toBeGreaterThan(lip + 1.0);
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('torii')))('torii no jogo', () => {
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    sim = await yard([{ path: modelPath('torii'), piece: 'torii' }]);
+    sim.step(1 / 60);
+  });
+
+  it.each([0, 1.0, -1.0])('atravessa o torii nos dois sentidos, sem desviar (x = %s)', (x) => {
+    sim.placeAt(x, 6);
+    sim.move(0, 1);
+    sim.step(3);
+    expect(sim.feet.z).toBeLessThan(-4);
+    expect(sim.feet.x).toBeCloseTo(x, 1);
+    sim.move(0, -1);
+    sim.step(3);
+    expect(sim.feet.z).toBeGreaterThan(4);
+    expect(sim.feet.y).toBeLessThan(0.1);
+  });
+
+  it.each([1.8, -1.8])('o pilar segura (x = %s) e pular debaixo das travessas não pendura em nada', (x) => {
+    sim.placeAt(x, 5);
+    sim.move(0, 1);
+    sim.step(2.5);
+    expect(sim.feet.z).toBeGreaterThan(0.4);
+    sim.placeAt(0, 2);
+    sim.move(0, 1);
+    sim.press('jump');
+    sim.step(1.5);
+    expect(sim.player.state).toBe('move');
+    expect(sim.feet.y).toBeLessThan(0.1);
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('stone-lantern')))('lanterna de pedra no jogo', () => {
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    sim = await yard([{ path: modelPath('stone-lantern'), piece: 'stone-lantern' }]);
+    sim.step(1 / 60);
+  });
+
+  it('segura de todos os lados e ela não sobe nem se pendura pulando contra ela', () => {
+    // de frente para cada face do hexágono (numa quina ela desliza e passa ao lado)
+    for (let a = 0; a < 360; a += 60) {
+      const dx = Math.sin((a * Math.PI) / 180);
+      const dz = Math.cos((a * Math.PI) / 180);
+      sim.placeAt(dx * 5, dz * 5);
+      sim.move(-dx, dz);
+      sim.step(2.5);
+      expect(Math.hypot(sim.feet.x, sim.feet.z), `vindo de ${a}°`).toBeGreaterThan(0.6);
+      expect(Math.hypot(sim.feet.x, sim.feet.z), `vindo de ${a}°`).toBeLessThan(1.2);
+      sim.press('jump');
+      sim.step(1.5);
+      expect(sim.player.state, `pulo de ${a}°`).toBe('move');
+      expect(sim.feet.y, `pulo de ${a}°`).toBeLessThan(0.1);
+    }
+  });
+});
+
+describe.skipIf(!glbExists(modelPath('house-chief')))('casa do chefe no jogo', () => {
+  // Corpo de 7 x 4 vãos, 0,4 m à frente da origem (a ala da cozinha fica nos fundos); beiral de 1,2 m
+  const HALF_X = 3.5 * KEN;
+  const FRONT = 0.4 + 2 * KEN;
+  const BACK = 2 * KEN - 0.4;
+  const EAVE = 1.2;
+  let sim: PlayerSim;
+  beforeAll(async () => {
+    sim = await yard([{ path: modelPath('house-chief'), piece: 'house-chief' }]);
+    sim.step(1 / 60);
+  });
+
+  it('as paredes seguram pelos quatro lados', () => {
+    for (const [x, z, mx, my] of [[3, 12, 0, 1], [-3.6, 12, 0, 1], [-3, -12, 0, -1], [2.7, -12, 0, -1], [-12, 0, 1, 0], [12, 1, -1, 0]] as const) {
+      sim.placeAt(x, z);
+      sim.move(mx, my);
+      sim.step(4);
+      const inside = Math.abs(sim.feet.x) < HALF_X - 0.2 && sim.feet.z < FRONT - 0.2 && sim.feet.z > -BACK + 0.2;
+      expect(inside, `entrou vindo de (${x}, ${z}): parou em ${sim.feet.x.toFixed(2)}, ${sim.feet.z.toFixed(2)}`).toBe(false);
+    }
+  });
+
+  it('passa por baixo do alpendre até a porta da entrada', () => {
+    sim.placeAt(-3.64, 12);
+    sim.move(0, 1);
+    sim.step(4);
+    expect(sim.feet.z).toBeLessThan(FRONT + 0.8); // chegou à porta, debaixo do telhadinho
+    expect(sim.feet.z).toBeGreaterThan(FRONT);
+  });
+
+  it.each([
+    ['frente, na varanda dos shoji', 1, 3, FRONT + EAVE],
+    ['fundos', -1, -3, BACK + EAVE],
+  ] as const)('do chão, pendura no beiral e anda até a cumeeira: %s', (_side, sign, off, edge) => {
+    const [lip] = climbEaves(sim, 'z', sign, off, edge, 1);
+    expect(lip).toBeGreaterThan(2.3);
+    expect(lip).toBeLessThan(3.05);
+    sim.move(0, sign);
+    let top = lip;
+    for (let i = 0; i < 300; i++) {
+      sim.step(1 / 60);
+      top = Math.max(top, sim.feet.y);
+    }
+    expect(top).toBeGreaterThan(5.0);
   });
 });
