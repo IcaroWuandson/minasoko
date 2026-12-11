@@ -64,6 +64,9 @@ Luz e hora do dia:
 | Nagi | aprovada em 2026-12-10 | [nagi.png](../previews/nagi.png), [no jogo](../previews/nagi-in-game-move.png) |
 | Terreno e água | aprovados em 2026-12-10 | [vistas](../previews/world-views.png), [mapa](../previews/world-map.png), [texturas](../previews/terrain-textures.png) |
 | Pinheiro-negro (3 variações) | aguardando aprovação | [modelo](../previews/tree-pine.png), [no mundo](../previews/world-pines.png) |
+| Cedro japonês (*sugi*, 3 variações) | aguardando aprovação | [modelo](../previews/tree-cedar.png), [no mundo](../previews/world-trees.png) |
+| Bordo (*momiji*, vermelho de outono, 3 variações) | aguardando aprovação | [modelo](../previews/tree-maple.png), [no mundo](../previews/world-trees.png) |
+| Touceira de bambu (3 variações) | aguardando aprovação | [modelo](../previews/tree-bamboo.png), [no mundo](../previews/world-trees.png) |
 | Texturas de arquitetura (primeiras 8 + atlas de painéis) | aprovados em 2026-12-10 | [texturas](../previews/architecture-textures.png), [folha de teste do kit](../previews/arch-kit-test.png) |
 | Casa de fazenda (*minka*) | aprovada em 2026-12-10 | [house-minka.png](../previews/house-minka.png) |
 | Armazém (*kura*) | aprovado em 2026-12-10 | [storehouse-kura.png](../previews/storehouse-kura.png) |
@@ -112,6 +115,13 @@ inimigos.
 - **Variações:** cada espécie sai do script em três formas, com a mesma textura.
 - **No mundo:** a posição depende só do lugar (sorteio por célula + Perlin noise para os bosques),
   então o bosque é sempre o mesmo. O pinheiro-negro é de litoral: denso atrás da praia, solto no vale.
+  Cada espécie tem o seu lugar (tabela `HABITATS` em `world/forest.ts`): o cedro cobre as colinas e
+  cerca o santuário; o bambu só nasce nos bambuzais (`BAMBOO_GROVES`), fechado, e a Nagi passa entre
+  as touceiras; o bordo aparece solto perto das casas e na margem do lago. As espécies são plantadas
+  em ordem (bordo, bambu, cedro, pinheiro) e uma respeita o espaço da outra.
+- **Espécie nova:** um `build-tree-<espécie>.py` em cima de `tools/blender/lib/tree.py` (placas,
+  medidas, validação e prévia) e uma linha em `TREE_SPECIES` (orçamento, alturas, colisor do tronco,
+  quanto verga ao vento).
 - **Vento:** no vertex shader. O tronco verga e a folhagem treme; as rajadas são uma onda de Perlin
   noise que atravessa o mapa.
 
