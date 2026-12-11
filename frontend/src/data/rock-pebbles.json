@@ -1,0 +1,17 @@
+{
+  "a": {
+    "height": 0.26,
+    "radius": 0.605,
+    "hulls": []
+  },
+  "b": {
+    "height": 0.221,
+    "radius": 0.521,
+    "hulls": []
+  },
+  "c": {
+    "height": 0.169,
+    "radius": 0.763,
+    "hulls": []
+  }
+}
