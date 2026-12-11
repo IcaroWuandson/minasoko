@@ -27,8 +27,9 @@ export interface MenuHost {
 
 /**
  * O menu do jogo: um rolo de pergaminho (emakimono) que se desenrola sobre a cena.
- * Serve de tela de título e de menu de pausa; as telas de dentro (mapa, configurações,
- * ajuda) são empilhadas e o "voltar" desempilha.
+ * Serve de menu de pausa e das telas de dentro (mapa, configurações, ajuda), que são
+ * empilhadas e o "voltar" desempilha. Na tela de início o rolo fica guardado: o nome do
+ * jogo e as opções vão soltos à esquerda, direto sobre a cena (o CSS troca o desenho).
  */
 export class GameMenu {
   private readonly root = el('div', 'menu');
@@ -45,6 +46,7 @@ export class GameMenu {
   private mode: MenuMode = 'title';
   private open = false;
   private shownAt = 0;
+  private touring = false;
 
   constructor(
     parent: HTMLElement,
@@ -99,6 +101,21 @@ export class GameMenu {
     return this.open;
   }
 
+  /** O menu está na tela raiz (a lista de opções), e não numa tela de dentro. */
+  get atRoot(): boolean {
+    return this.stack.depth === 1;
+  }
+
+  /**
+   * A câmera da tela de início saiu passeando: as opções somem e o nome do jogo encolhe para o
+   * canto. Enquanto isso o menu não obedece a tecla nenhuma: o primeiro gesto só traz ele de volta.
+   */
+  setTouring(on: boolean): void {
+    if (on === this.touring) return;
+    this.touring = on;
+    this.root.dataset.tour = String(on);
+  }
+
   /** `at: 'map'` abre a pausa já no mapa (a tecla do mapa). */
   show(mode: MenuMode, at?: 'map'): void {
     this.mode = mode;
@@ -110,6 +127,7 @@ export class GameMenu {
     if (at === 'map') this.stack.push(this.mapScreen);
     this.pad.reset(currentPad());
     this.root.dataset.mode = mode;
+    this.setTouring(false);
     this.root.classList.add('open');
     this.sounds?.play('open');
     this.music?.start();
@@ -131,7 +149,7 @@ export class GameMenu {
     this.music?.update();
     for (const cmd of this.pad.poll(currentPad(), frameDt)) {
       // Um comando pode fechar o menu; o resto da fila morre com ele
-      if (this.open) this.command(cmd);
+      if (this.open && !this.touring) this.command(cmd);
     }
   }
 
@@ -166,7 +184,7 @@ export class GameMenu {
 
   private onKey(e: KeyboardEvent): void {
     // A tecla que abriu o menu (ex.: Esc sem o mouse preso) não pode também fechá-lo
-    if (!this.open || e.timeStamp <= this.shownAt) return;
+    if (!this.open || this.touring || e.timeStamp <= this.shownAt) return;
     if (this.stack.top.rawKey?.(e)) {
       // Troca de tecla: aceita ou desiste soa como confirmar; tecla reservada, como recusa
       this.sounds?.play(this.root.querySelector('.settings-key.waiting') ? 'deny' : 'confirm');
@@ -198,7 +216,8 @@ export class GameMenu {
     const header = el('header', 'menu-header');
     this.backButton.type = 'button';
     this.backButton.addEventListener('click', () => this.back());
-    header.append(this.heading, this.backButton);
+    // O selo com o nome em kanji acompanha o título grande da tela de início
+    header.append(this.heading, el('span', 'seal seal-big menu-title-seal', text.gameKanji), this.backButton);
     const content = el('div', 'scroll-content');
     content.append(header, this.body, this.hint);
     const side = el('aside', 'scroll-side');

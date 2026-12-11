@@ -85,6 +85,13 @@ export class NagiAnimator {
   private forwardSpeed = 0;
   private prevFacing: number | null = null;
   private time = 0;
+  /** Sentada no chão (tela de início): cobre a máquina de estados enquanto dura. */
+  private seat: 'none' | 'sitting' | 'rising' = 'none';
+  /** Peso da camada de sentar (0 a 1) e, dentro dela, quanto já é o clipe de levantar. */
+  private seatWeight = 0;
+  private riseBlend = 0;
+  /** Quanto sobra para os clipes normais enquanto a camada de sentar está por cima. */
+  private bodyScale = 1;
 
   constructor(private readonly model: NagiModel) {
     this.mixer = new THREE.AnimationMixer(model.rig);
@@ -96,7 +103,7 @@ export class NagiAnimator {
       a.play();
       this.actions[name] = a;
     }
-    for (const once of ['land', 'landRun', 'jumpStart'] as const) {
+    for (const once of ['land', 'landRun', 'jumpStart', 'standUp'] as const) {
       this.actions[once].setLoop(THREE.LoopOnce, 1);
       this.actions[once].clampWhenFinished = true;
     }
@@ -114,8 +121,37 @@ export class NagiAnimator {
     this.mixer.update(0);
   }
 
+  /** Senta a Nagi no chão, já na pose (sem transição): é como a tela de início a encontra. */
+  sit(): void {
+    this.seat = 'sitting';
+    this.seatWeight = 1;
+    this.riseBlend = 0;
+  }
+
+  /** Levanta do chão. Devolve quantos segundos leva até ela estar de pé, pronta para andar. */
+  standUp(): number {
+    if (this.seat !== 'sitting') return 0;
+    this.seat = 'rising';
+    this.actions.standUp.reset();
+    return this.actions.standUp.getClip().duration;
+  }
+
+  get seated(): boolean {
+    return this.seat !== 'none';
+  }
+
   update(dt: number, p: AnimationInput): void {
     this.time += dt;
+    // ---- sentada: enquanto dura, os outros clipes ficam com o que sobra do peso ----
+    if (this.seat === 'rising') {
+      this.riseBlend = Math.min(1, this.riseBlend + dt / 0.15);
+      if (this.actions.standUp.time >= this.actions.standUp.getClip().duration - 0.02) this.seat = 'none';
+    }
+    if (this.seat === 'none') this.seatWeight = Math.max(0, this.seatWeight - dt / 0.3);
+    const seatW = smoothstep(0, 1, this.seatWeight);
+    this.bodyScale = 1 - seatW;
+    this.actions.sit.setEffectiveWeight(seatW * (1 - this.riseBlend));
+    this.actions.standUp.setEffectiveWeight(seatW * this.riseBlend);
     const rawSpeed = Math.hypot(p.velocity.x, p.velocity.z);
     const k = 1 - Math.exp(-16 * dt);
     // Rolando, a velocidade é a do rolamento, não a de uma passada: a passada fica como estava
@@ -292,7 +328,7 @@ export class NagiAnimator {
   }
 
   private setWeight(name: NagiClipName, w: number): void {
-    this.actions[name].setEffectiveWeight(w);
+    this.actions[name].setEffectiveWeight(w * this.bodyScale);
   }
 }
 

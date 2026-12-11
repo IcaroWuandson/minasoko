@@ -21,9 +21,12 @@ import { NagiAnimator } from './player/nagi-animator';
 import { DeepWaterGuard } from './player/deep-water-guard';
 import { PlayerSoundTracker } from './player/player-sound-events';
 import { Hud } from './ui/hud';
+import { TitleScene } from './title/title-scene';
+import { BootScreen } from './ui/boot-screen';
 import { GameMenu } from './ui/game-menu';
 import { MenuSounds } from './ui/menu-sounds';
 import { applyTheme } from './ui/theme';
+import { text } from './ui/strings';
 import { buildMapData, type MapData } from './world/map-data';
 import { groveAt, trailAt } from './world/ground-cover';
 import { PHYSICS_STEP, cameraConfig, playerConfig } from './data/config';
@@ -42,7 +45,8 @@ async function main(): Promise<void> {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const params = new URLSearchParams(location.search);
-  const sceneName = params.get('scene') ?? 'test';
+  // Sem ?scene= vale o mundo aberto: é ele que aparece atrás da tela de início
+  const sceneName = params.get('scene') ?? 'world';
   // Fora da fase de movimento, sem tone mapping: as cores das texturas saem exatas
   renderer.toneMapping = sceneName === 'test' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
 
@@ -52,12 +56,20 @@ async function main(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(settings.value.camera.fov, innerWidth / innerHeight, 0.1, 1500);
   scene.add(camera);
 
+  // Abertura: cobre a tela enquanto tudo carrega. ?notitle vai direto ao jogo, sem ela.
+  applyTheme();
+  boot = params.has('notitle') ? null : new BootScreen(uiRoot);
+
   // Sistemas
+  boot?.setProgress(0.05, text.boot.physics);
   const physics = await Physics.create();
+  boot?.setProgress(0.3, text.boot.world);
   const input = new Input(canvas, settings);
   const assets = new Assets(renderer);
   const audio = new Audio(camera);
   const debug = new Debug(renderer);
+  // Os painéis de debug não aparecem por cima da abertura
+  if (boot) debug.setSuppressed(true);
   scene.add(physics.debugLines);
 
   // Mundo e jogador
@@ -70,6 +82,7 @@ async function main(): Promise<void> {
           ? new ModelViewerLevel(physics, assets, scene, params.get('model') ?? 'nagi')
           : new TestLevel(physics);
   scene.add(level.root);
+  boot?.setProgress(0.8, text.boot.nagi);
   const nagi = await NagiModel.load(assets);
   const animator = new NagiAnimator(nagi);
   scene.add(nagi.scarf.mesh);
@@ -77,6 +90,25 @@ async function main(): Promise<void> {
   scene.add(player.object);
   const cam = new CameraRig(camera, physics, player.body);
   const waterGuard = new DeepWaterGuard(level, player);
+  // Tela de início: a cena do acampamento só existe no mundo aberto
+  const title =
+    level instanceof WorldLevel
+      ? await TitleScene.create(
+          {
+            scene,
+            camera,
+            level,
+            player,
+            animator,
+            rig: cam,
+            ui: uiRoot,
+            gameFov: () => settings.value.camera.fov,
+            reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          },
+          physics,
+          assets,
+        )
+      : null;
   const sounds = new GameSounds(audio.context, audio.channelInput('sfx'));
   const soundTracker = new PlayerSoundTracker();
   const music = new GenerativeMusic(audio.context, audio.channelInput('music'), GAME_SCORE);
@@ -108,7 +140,8 @@ async function main(): Promise<void> {
     } else if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.density = fogDensity / s.graphics.viewDistance;
     }
-    if (camera.fov !== s.camera.fov) {
+    // Na tela de início o campo de visão é o do plano da câmera
+    if (camera.fov !== s.camera.fov && !title?.showing) {
       camera.fov = s.camera.fov;
       camera.updateProjectionMatrix();
     }
@@ -120,14 +153,18 @@ async function main(): Promise<void> {
 
   // Estado do jogo: título → jogando ⇄ pausado. Só "jogando" lê o input do jogo.
   const game = new GameState(params.has('notitle') ? 'playing' : 'title');
-  applyTheme();
   const hud = new Hud(uiRoot);
   // O mapa é amostrado do terreno na primeira vez que o jogador abre; só o mundo aberto tem
   let mapData: MapData | null = null;
   const menu = new GameMenu(
     uiRoot,
     {
-      play: () => game.set('playing'),
+      // Do acampamento, o jogo só começa quando a Nagi termina de levantar e a câmera chega
+      play: () => {
+        if (!title?.showing) return void game.set('playing');
+        menu.hide();
+        title.begin(() => game.set('playing'));
+      },
       resume: () => game.set('playing'),
       toTitle: () => game.set('title'),
     },
@@ -156,8 +193,11 @@ async function main(): Promise<void> {
     const playing = game.playing;
     input.setEnabled(playing);
     hud.setVisible(playing);
-    // O vento de fundo só sopra durante o jogo
-    sounds.setWind(playing);
+    const onTitle = game.mode === 'title';
+    // O vento de fundo sopra durante o jogo e, mais fraco, no acampamento da tela de início
+    sounds.setWind(playing || (onTitle && !!title), onTitle ? 0.15 : 0.5);
+    sounds.setFire(onTitle && !!title);
+    if (onTitle) title?.enter();
     // Música do jogo: entra ao jogar e dá lugar à do menu na pausa e no título
     if (playing) music.start();
     else music.stop();
@@ -175,12 +215,20 @@ async function main(): Promise<void> {
   game.onChange((mode, previous) => {
     // Voltar ao título recomeça a fase: a Nagi volta ao ponto de partida
     if (mode === 'title' && previous === 'paused') {
-      player.teleport(level.spawn);
+      // No mundo aberto quem a leva de volta (ao acampamento) é a tela de início
+      if (!title) player.teleport(level.spawn);
       soundTracker.reset();
     }
     enterMode();
   });
-  enterMode();
+  // Com a abertura na frente, o menu só entra quando ela termina (no fim do boot)
+  if (boot) {
+    input.setEnabled(false);
+    hud.setVisible(false);
+    debug.setSuppressed(true);
+  } else {
+    enterMode();
+  }
   const pause = (): void => void game.set('paused');
   // Esc com o mouse preso: o navegador solta o mouse e não entrega a tecla; a pausa vem daqui
   document.addEventListener('pointerlockchange', () => {
@@ -251,7 +299,7 @@ async function main(): Promise<void> {
   debug.gui
     .add({ scene: Object.values(SCENES).includes(sceneName) ? sceneName : 'test' }, 'scene', SCENES)
     .name('Cena')
-    .onChange((v: string) => (location.search = v === 'test' ? '' : `?scene=${v}`));
+    .onChange((v: string) => (location.search = v === 'world' ? '' : `?scene=${v}`));
   level.addDebug?.(debug.gui);
 
   addEventListener('resize', () => {
@@ -287,6 +335,12 @@ async function main(): Promise<void> {
         animator.update(frameDt, player);
         nagi.scarf.update(frameDt, time);
         cam.update(player.object.position, frameDt, -0.55 * player.crouchBlend);
+        if (title) {
+          title.fire.update(time);
+          // Por cima da câmera do jogo: o plano do título, ou o caminho dele até ela
+          title.update(frameDt, time, menu.visible && !menu.atRoot);
+          menu.setTouring(title.touring);
+        }
         level.update(frameDt, time, camera);
         sounds.update(frameDt);
         music.update();
@@ -307,8 +361,8 @@ async function main(): Promise<void> {
         if (openMap || input.consume('pause')) pause();
         const look = input.consumeLook();
         cam.addLook(look.x, look.y);
-      } else if (game.mode === 'title') {
-        // A câmera dá uma volta lenta em torno da Nagi
+      } else if (game.mode === 'title' && !title) {
+        // Fora do mundo aberto não há acampamento: a câmera dá uma volta lenta em torno da Nagi
         cam.addLook(frameDt * 0.06, 0);
       }
     },
@@ -316,10 +370,20 @@ async function main(): Promise<void> {
   loop.start();
 
   // Expostos para o console durante o desenvolvimento
-  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds, music } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { scene, physics, player, cam, assets, audio, nagi, animator, state: game, settings, menu, sounds, music, title } });
+
+  // Tudo pronto e a cena já rodando: a abertura esmaece e o menu entra
+  if (boot) {
+    boot.finish();
+    boot = null;
+    enterMode();
+  }
 }
+
+let boot: BootScreen | null = null;
 
 main().catch((err) => {
   console.error(err);
+  boot?.remove();
   document.body.insertAdjacentHTML('beforeend', `<pre style="color:#f88;padding:16px">${String(err)}</pre>`);
 });

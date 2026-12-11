@@ -34,7 +34,9 @@ export type NagiClipName =
   | 'attack3'
   | 'hang'
   | 'shimmy'
-  | 'climb';
+  | 'climb'
+  | 'sit'
+  | 'standUp';
 
 const DEG = Math.PI / 180;
 /** Amostras por segundo de clipe (no mínimo SAMPLES_PER_KEY por intervalo entre chaves). */
@@ -992,6 +994,66 @@ const climbStep: Pose = {
   forearm_R: [-20, 0, 0],
 };
 
+// Sentada no chão diante da fogueira (tela de início): joelhos erguidos, braços em volta das
+// canelas, o corpo curvado para o fogo. Os quadris ficam para trás (hipsZ) e os pés, onde ela
+// pisa quando está de pé: assim, ao levantar, o corpo vem para cima dos pés e eles não deslizam.
+const sitA: Pose = {
+  hipsY: -0.75,
+  hipsZ: -0.36,
+  hips: [-8, 0, 0],
+  spine: [20, 0, 0],
+  chest: [12, 0, 0],
+  neck: [-6, 0, 0],
+  head: [-6, 0, 0],
+  thigh_L: [-128, 0, 7],
+  thigh_R: [-136, 0, -9],
+  shin_L: [108, 0, 0],
+  shin_R: [118, 0, 0],
+  foot_L: [28, 0, 0],
+  foot_R: [26, 0, 0],
+  upperArm_L: [-66, 0, 4],
+  upperArm_R: [-70, 0, -6],
+  forearm_L: [-28, 0, -34],
+  forearm_R: [-22, 0, 38],
+};
+const sitB = with_(sitA, { hipsY: -0.752, spine: [22, 0, 0], chest: [9, 0, 0], head: [-4, 0, 0], upperArm_L: [-64, 0, 4], upperArm_R: [-68, 0, -6] });
+// Levantando: joga o tronco para a frente, passa o peso para os pés e sobe
+const sitLean = with_(sitA, {
+  hipsY: -0.66,
+  hipsZ: -0.24,
+  hips: [0, 0, 0],
+  spine: [34, 0, 0],
+  chest: [14, 0, 0],
+  head: [-16, 0, 0],
+  thigh_L: [-112, 0, 8],
+  thigh_R: [-116, 0, -8],
+  shin_L: [124, 0, 0],
+  shin_R: [128, 0, 0],
+  foot_L: [-8, 0, 0],
+  foot_R: [-8, 0, 0],
+  upperArm_L: [-52, 0, 14],
+  upperArm_R: [-50, 0, -14],
+  forearm_L: [-40, 0, 0],
+  forearm_R: [-40, 0, 0],
+});
+const standHalf: Pose = {
+  hipsY: -0.2,
+  hipsZ: -0.03,
+  spine: [15, 0, 0],
+  chest: [3, 0, 0],
+  head: [-8, 0, 0],
+  thigh_L: [-50, 0, 6],
+  thigh_R: [-46, 0, -6],
+  shin_L: [74, 0, 0],
+  shin_R: [70, 0, 0],
+  foot_L: [-24, 0, 0],
+  foot_R: [-24, 0, 0],
+  upperArm_L: [-6, 0, 12],
+  upperArm_R: [2, 0, -12],
+  forearm_L: [-34, 0, 0],
+  forearm_R: [-28, 0, 0],
+};
+
 /**
  * walk/jog/run têm duração 1 (um ciclo = dois passos) e o contato do pé esquerdo no tempo 0,
  * para ficarem sincronizados na mistura. No trote e na corrida o apoio é curto e o voo, longo.
@@ -1055,6 +1117,14 @@ export function createNagiClips(): Record<NagiClipName, THREE.AnimationClip> {
     ]),
     hang: cycle('hang', 4.8, [hangA, hangB, hangA, hangC]),
     shimmy: cycle('shimmy', 0.8, [shimmyReach, hangA, mirror(shimmyReach), hangA]),
+    sit: cycle('sit', 5.2, [sitA, sitB]),
+    standUp: makeClip('standUp', [
+      [0, sitA],
+      [0.55, sitLean],
+      [1.0, crouchA],
+      [1.4, standHalf],
+      [1.85, idleA],
+    ]),
     climb: makeClip('climb', [
       [0, hangA],
       [0.18, climbPull],

@@ -56,6 +56,20 @@ const gateLine: SitePiece[] = [
 /** Onde a Nagi nasce: no meio da vila. */
 export const VILLAGE_CENTER = { x: -1, z: 20 };
 
+/**
+ * Acampamento da Nagi na margem oeste do lago, com o pagode do outro lado da água. É onde a tela
+ * de início acontece e onde o jogo começa. Não é um terreno: o chão fica como o relevo o deixou
+ * (nada pode nivelar a margem do lago); só a floresta abre uma clareira aqui.
+ *   fire: a fogueira · seat: onde a Nagi senta · seatYaw: para onde ela olha sentada (rad)
+ */
+export const CAMP = {
+  fire: { x: -68.6, z: -19.6 },
+  seat: { x: -69.25, z: -18.45 },
+  seatYaw: -2.9,
+  /** Raio sem árvores, para o lago e o morro do santuário aparecerem. */
+  clearing: 11,
+};
+
 export const SITES: Site[] = [
   // Vila: entre o lago e a praia
   minka('casa do oeste', -38, 27, 0.6),

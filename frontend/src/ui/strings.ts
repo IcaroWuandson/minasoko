@@ -12,6 +12,13 @@ export const text = {
     help: { label: 'Ajuda', kanji: '手引' },
   },
 
+  boot: {
+    loading: 'Carregando…',
+    physics: 'Assentando o chão…',
+    world: 'Erguendo o vale…',
+    nagi: 'Acordando a Nagi…',
+  },
+
   pause: {
     title: 'Pausa',
     kanji: '小休止',
