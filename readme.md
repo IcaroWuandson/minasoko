@@ -8,7 +8,7 @@
 
 Jogo de ação e aventura 3D com ninjas, para navegador. **Jogar: https://minasoko.pages.dev**
 
-![A tela de início: a Nagi sentada junto da fogueira, à beira do lago, ao entardecer](docs/previews/title-screen.png)
+![Minasoko em 9 segundos: a tela de início com a Nagi junto da fogueira à beira do lago; a Nagi correndo pela vila, entre bordos e bambus, com o monte nevado ao fundo; a Nagi atravessando o lago nas costas do Mogu; e um combo de espada no boneco de palha do pátio de treino](docs/previews/demo.gif)
 
 > **In English:** Minasoko is a third-person 3D action-adventure browser game about ninjas in a
 > fictional feudal Japan, with a retro-realistic PS2-era look, built with TypeScript, Three.js and
@@ -51,7 +51,7 @@ verdade e um input falso; use-o para novos testes de movimento.
 
 ```
 minasoko/
-  docs/        documentos de design, pendências e 5 prévias
+  docs/        documentos de design, pendências e as prévias de referência
   tools/       scripts do Blender que geram os modelos e a otimização do build
   assets-src/  arquivos .blend e texturas gerados (para abrir e conferir no Blender)
   frontend/    o jogo (TypeScript + Vite + Three.js + Rapier): roda sozinho, build estático
@@ -209,11 +209,12 @@ Orçamentos de triângulos e textura: [direção de arte](docs/design/art-direct
 ### Prévias no repositório
 
 As prévias de aprovação são geradas de novo pelos scripts e ficam fora do git (`.gitignore`), para o
-repositório não pesar. Só cinco ficam versionadas, como referência do mundo e dos personagens:
+repositório não pesar. Só estas ficam versionadas, como referência do mundo e dos personagens:
 
 | Arquivo | O que mostra |
 |---|---|
-| [`title-screen.png`](docs/previews/title-screen.png) | a tela de início: a Nagi junto da fogueira, à beira do lago, com o menu (a imagem do topo) |
+| [`demo.gif`](docs/previews/demo.gif) | o GIF do topo: tela de início, a vila, o Mogu no lago e a espada no pátio de treino |
+| [`title-screen.png`](docs/previews/title-screen.png) | a tela de início: a Nagi junto da fogueira, à beira do lago, com o menu |
 | [`world-main-map.png`](docs/previews/world-main-map.png) | Minasoko vista do alto: vale entre colinas, lago, vila por bairros, santuário, castelo e praia |
 | [`world-map.png`](docs/previews/world-map.png) | planta do mapa principal: relevo, caminhos de terra batida e o terreno de cada construção (frente em vermelho) |
 | [`title-tour.png`](docs/previews/title-tour.png) | os quadros do passeio de câmera da tela de início (lago, vila, santuário e vista aérea) |
