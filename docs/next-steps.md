@@ -1,6 +1,6 @@
 # Pendências e próximos passos
 
-> Atualizado em 2026-12-13, com a fase 8 pronta e aprovada (e os ajustes de maré, combate e
+> Atualizado em 2026-12-14, com a fase 8 pronta e aprovada (e os ajustes de maré, combate e
 > dungeon) e os modelos da fase 7 aprovados. As fases são as do
 > [roadmap de mecânicas](design/mechanics.md#roadmap).
 
@@ -210,9 +210,7 @@ Em ordem, cada um termina com algo jogável.
 1. **A Vila das Palafitas:** o mapa da vila, para onde a Ume, a Shio, o Masu e a Tsubame se mudam;
    a travessia de barco da Ume (com o cais), a missão da madeira do Masu (`masu:madeira`) e a
    descoberta do segredo da Tsubame (a escolha de confiar nela de novo).
-2. **Pôr no ar:** criar o projeto `minasoko` no Cloudflare Pages e os secrets
-   `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no GitHub ([readme](../readme.md#deploy)).
-3. **KTX2 das texturas:** com o `toktx` instalado (no CI), gerar o comparativo e aprovar.
+2. **KTX2 das texturas:** com o `toktx` instalado (no CI), gerar o comparativo e aprovar.
 
 ## 6. O que mudou nos números (fase 8, aprovado em 2026-12-13)
 
