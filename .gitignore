@@ -14,6 +14,7 @@ __pycache__/
 # prévias de aprovação: geradas localmente pelos scripts do Blender, só as principais ficam no git
 docs/previews/*
 !docs/previews/title-tour.png
+!docs/previews/demo.gif
 !docs/previews/title-screen.png
 !docs/previews/world-main-map.png
 !docs/previews/world-map.png

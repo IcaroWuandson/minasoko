@@ -3,10 +3,12 @@
 [![CI](https://github.com/IcaroWuandson/minasoko/actions/workflows/ci.yml/badge.svg)](https://github.com/IcaroWuandson/minasoko/actions/workflows/ci.yml)
 [![Código: MIT](https://img.shields.io/badge/c%C3%B3digo-MIT-blue)](LICENSE)
 [![Arte: CC BY-NC-SA 4.0](https://img.shields.io/badge/arte-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE-ASSETS.md)
+[![Versão](https://img.shields.io/github/v/release/IcaroWuandson/minasoko?label=vers%C3%A3o)](CHANGELOG.md)
+[![Abrir no Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/IcaroWuandson/minasoko)
 
 Jogo de ação e aventura 3D com ninjas, para navegador. **Jogar: https://minasoko.pages.dev**
 
-![A tela de início: a Nagi sentada junto da fogueira, à beira do lago, ao entardecer](docs/previews/title-screen.png)
+![Minasoko em 9 segundos: a tela de início com a Nagi junto da fogueira à beira do lago; a Nagi correndo pela vila, entre bordos e bambus, com o monte nevado ao fundo; a Nagi atravessando o lago nas costas do Mogu; e um combo de espada no boneco de palha do pátio de treino](docs/previews/demo.gif)
 
 > **In English:** Minasoko is a third-person 3D action-adventure browser game about ninjas in a
 > fictional feudal Japan, with a retro-realistic PS2-era look, built with TypeScript, Three.js and
@@ -26,7 +28,8 @@ Design: [mundo](docs/design/world-setting.md) · [personagens](docs/design/chara
 
 ## Rodando
 
-Precisa do Node 26 (o mesmo do CI).
+Precisa do Node 26, o mesmo do CI (com o nvm, `nvm use` lê o `.nvmrc`). Sem instalar nada: o botão
+**Abrir no Codespaces** lá em cima monta o ambiente no navegador, já com as dependências.
 
 ```bash
 npm install          # instala os dois workspaces
@@ -48,7 +51,7 @@ verdade e um input falso; use-o para novos testes de movimento.
 
 ```
 minasoko/
-  docs/        documentos de design, pendências e 5 prévias
+  docs/        documentos de design, pendências e as prévias de referência
   tools/       scripts do Blender que geram os modelos e a otimização do build
   assets-src/  arquivos .blend e texturas gerados (para abrir e conferir no Blender)
   frontend/    o jogo (TypeScript + Vite + Three.js + Rapier): roda sozinho, build estático
@@ -206,11 +209,12 @@ Orçamentos de triângulos e textura: [direção de arte](docs/design/art-direct
 ### Prévias no repositório
 
 As prévias de aprovação são geradas de novo pelos scripts e ficam fora do git (`.gitignore`), para o
-repositório não pesar. Só cinco ficam versionadas, como referência do mundo e dos personagens:
+repositório não pesar. Só estas ficam versionadas, como referência do mundo e dos personagens:
 
 | Arquivo | O que mostra |
 |---|---|
-| [`title-screen.png`](docs/previews/title-screen.png) | a tela de início: a Nagi junto da fogueira, à beira do lago, com o menu (a imagem do topo) |
+| [`demo.gif`](docs/previews/demo.gif) | o GIF do topo: tela de início, a vila, o Mogu no lago e a espada no pátio de treino |
+| [`title-screen.png`](docs/previews/title-screen.png) | a tela de início: a Nagi junto da fogueira, à beira do lago, com o menu |
 | [`world-main-map.png`](docs/previews/world-main-map.png) | Minasoko vista do alto: vale entre colinas, lago, vila por bairros, santuário, castelo e praia |
 | [`world-map.png`](docs/previews/world-map.png) | planta do mapa principal: relevo, caminhos de terra batida e o terreno de cada construção (frente em vermelho) |
 | [`title-tour.png`](docs/previews/title-tour.png) | os quadros do passeio de câmera da tela de início (lago, vila, santuário e vista aérea) |
@@ -269,7 +273,12 @@ Toda ajuda é bem-vinda: código, arte, testes jogando, documentação. Comece p
 [`good first issue`](https://github.com/IcaroWuandson/minasoko/labels/good%20first%20issue).
 Dúvidas e ideias soltas vão para as
 [Discussions](https://github.com/IcaroWuandson/minasoko/discussions). Quem participa segue o
-[código de conduta](CODE_OF_CONDUCT.md).
+[código de conduta](CODE_OF_CONDUCT.md). O que muda em cada versão fica no
+[CHANGELOG](CHANGELOG.md).
+
+### Colaboradores
+
+[![Quem já contribuiu com o Minasoko](https://contrib.rocks/image?repo=IcaroWuandson/minasoko)](https://github.com/IcaroWuandson/minasoko/graphs/contributors)
 
 ## Licença
 
