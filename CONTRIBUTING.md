@@ -9,7 +9,7 @@ Minasoko is written in Brazilian Portuguese (docs, code comments and in-game tex
 need to speak Portuguese to help: issues and PRs in English are welcome, and a maintainer will answer
 in English. The short version:
 
-- Requires **Node 26**. `npm install`, then `npm run dev` (game at http://localhost:5173).
+- Requires **Node 26** (`nvm use`), or open it in **GitHub Codespaces** with nothing to install. `npm install`, then `npm run dev` (game at http://localhost:5173).
 - Before opening a PR: `npm run typecheck` and `npm test` must pass.
 - **File and folder names in English, kebab-case** (`player-controller.ts`); identifiers in English.
   Comments and docs in Portuguese if you can, English is fine otherwise.
@@ -30,7 +30,7 @@ in English. The short version:
    git clone --filter=blob:none https://github.com/<seu-usuario>/minasoko.git
    ```
 
-2. Com o **Node 26** (o mesmo do CI):
+2. Com o **Node 26** (o mesmo do CI; com o nvm, `nvm use` lê o `.nvmrc`):
 
    ```bash
    npm install
@@ -38,6 +38,10 @@ in English. The short version:
    npm run typecheck
    npm test
    ```
+
+   Sem instalar nada: **Code → Codespaces → Create codespace** no GitHub (ou o botão no readme) abre
+   o projeto no navegador, com o Node 26 e as dependências prontos, e o jogo abre numa aba quando
+   você roda `npm run dev`. Só os modelos 3D pedem a sua máquina (precisam do Blender).
 
 3. Os atalhos de desenvolvimento (abrir num mapa, visualizador de modelos, painel de debug com a
    tecla `` ` ``) estão no [readme](readme.md#atalhos-de-desenvolvimento).

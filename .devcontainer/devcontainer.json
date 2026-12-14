@@ -1,0 +1,22 @@
+// Ambiente pronto para o GitHub Codespaces (ou o Dev Containers do VS Code): Node 26, as
+// dependências instaladas e as portas do jogo e do backend repassadas. O Blender não vem junto:
+// para gerar modelos (`npm run assets:build`), use a sua máquina.
+{
+  "name": "Minasoko",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "26" }
+  },
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [5173, 3001],
+  "portsAttributes": {
+    "5173": { "label": "Jogo (Vite)", "onAutoForward": "openBrowser" },
+    "3001": { "label": "Backend (Fastify)", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["vitest.explorer"]
+    }
+  },
+  "hostRequirements": { "memory": "8gb" }
+}

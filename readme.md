@@ -3,6 +3,8 @@
 [![CI](https://github.com/IcaroWuandson/minasoko/actions/workflows/ci.yml/badge.svg)](https://github.com/IcaroWuandson/minasoko/actions/workflows/ci.yml)
 [![Código: MIT](https://img.shields.io/badge/c%C3%B3digo-MIT-blue)](LICENSE)
 [![Arte: CC BY-NC-SA 4.0](https://img.shields.io/badge/arte-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE-ASSETS.md)
+[![Versão](https://img.shields.io/github/v/release/IcaroWuandson/minasoko?label=vers%C3%A3o)](CHANGELOG.md)
+[![Abrir no Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/IcaroWuandson/minasoko)
 
 Jogo de ação e aventura 3D com ninjas, para navegador. **Jogar: https://minasoko.pages.dev**
 
@@ -26,7 +28,8 @@ Design: [mundo](docs/design/world-setting.md) · [personagens](docs/design/chara
 
 ## Rodando
 
-Precisa do Node 26 (o mesmo do CI).
+Precisa do Node 26, o mesmo do CI (com o nvm, `nvm use` lê o `.nvmrc`). Sem instalar nada: o botão
+**Abrir no Codespaces** lá em cima monta o ambiente no navegador, já com as dependências.
 
 ```bash
 npm install          # instala os dois workspaces
@@ -269,7 +272,12 @@ Toda ajuda é bem-vinda: código, arte, testes jogando, documentação. Comece p
 [`good first issue`](https://github.com/IcaroWuandson/minasoko/labels/good%20first%20issue).
 Dúvidas e ideias soltas vão para as
 [Discussions](https://github.com/IcaroWuandson/minasoko/discussions). Quem participa segue o
-[código de conduta](CODE_OF_CONDUCT.md).
+[código de conduta](CODE_OF_CONDUCT.md). O que muda em cada versão fica no
+[CHANGELOG](CHANGELOG.md).
+
+### Colaboradores
+
+[![Quem já contribuiu com o Minasoko](https://contrib.rocks/image?repo=IcaroWuandson/minasoko)](https://github.com/IcaroWuandson/minasoko/graphs/contributors)
 
 ## Licença
 
